@@ -132,6 +132,7 @@ nav button.on{background:var(--hl);transform:translateY(-6px) rotate(-1deg);box-
 .form{padding:12px;margin:10px 0;border:2px dashed var(--pencil);border-radius:var(--wob2);display:grid;gap:10px}
 .form label{display:grid;gap:3px;font-size:17px;color:var(--pencil)}
 .form label>*:not(span){color:var(--ink)}
+.form .fld{display:grid}
 .wd{display:flex;gap:4px;flex-wrap:wrap}
 .wd label{display:block}
 .wd input{display:none}
@@ -179,6 +180,30 @@ button.pr:active{background:none;transform:scale(1.3)}
 .dp .day{font-size:19px}
 .dp .row{justify-content:space-between;margin-top:6px}
 
+html{scrollbar-width:thin;scrollbar-color:var(--ink) transparent}
+::selection{background:var(--hl)}
+input[type=number]{-moz-appearance:textfield}
+.selbtn{padding:4px 34px 4px 12px;text-align:left;min-width:150px;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='12'><path d='M2 3 L8 9 L14 2' fill='none' stroke='%232a2a3a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 10px center rgba(255,255,255,.35)}
+.opts .selbtn{font-size:18px;padding:0 34px 0 12px;min-width:0}
+.fld{display:grid;gap:3px;font-size:17px;color:var(--pencil)}
+.fld>*:not(span){color:var(--ink)}
+.step{display:flex;align-items:center;gap:8px}
+.step button{width:40px;padding:0;font-size:26px;line-height:30px}
+.step input{width:70px;text-align:center}
+#dlg{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(42,42,58,.5)}
+#dlg.on{display:flex}
+.dlgcard{display:grid;gap:6px}
+.dlgcard h3{font-size:30px;margin-bottom:2px}
+.dlgcard p{margin:0 0 6px;font-size:21px;line-height:32px}
+.dlgcard .row{justify-content:flex-end;margin-top:8px}
+.dlgcard input[type=text]{width:100%;margin:2px 0 4px}
+.optrow{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;font-size:23px;padding:2px 4px;border-radius:0}
+.optrow:active{background:var(--hl);transform:none}
+.rad{position:relative;flex:none;width:26px;height:26px;border:2px solid var(--ink);border-radius:50% 45% 55% 50%/50% 55% 45% 50%}
+.optrow.on .rad::after{content:"";position:absolute;inset:4px;background:var(--blue);border-radius:55% 45% 50% 50%/45% 55% 50% 50%}
+.optrow.on{color:var(--blue)}
+
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -187,6 +212,7 @@ footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 <div id="app"></div>
 <nav id="nav"></nav>
 <div id="modal" data-act="dpclose"></div>
+<div id="dlg"></div>
 
 <script>
 /* =============== utilidades =============== */
@@ -208,6 +234,33 @@ const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
 const CHECK_SVG = `<svg viewBox="0 0 36 36"><path d="M7 19 C10 22 12 26 14 29 C18 20 24 11 31 5" fill="none" stroke="#3b5b92" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ck = (checked, attrs='', cls='') =>
   `<label class="ck ${cls}"><input type="checkbox" ${checked ? 'checked' : ''} ${attrs}><i></i>${CHECK_SVG}</label>`;
+
+const stepper = (name, v, min, max) =>
+  `<div class="step"><button type="button" data-act="step" data-d="-1">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" name="${name}" value="${v}" data-min="${min}" data-max="${max}"><button type="button" data-act="step" data-d="1">+</button></div>`;
+
+/* ---------- caixas de diálogo desenhadas (no lugar das nativas) ---------- */
+const dlgEl = document.getElementById('dlg');
+let dlgResolve = null;
+function openDlg(inner) {
+  return new Promise(res => {
+    dlgResolve = v => { dlgResolve = null; dlgEl.className = ''; dlgEl.innerHTML = ''; res(v); };
+    dlgEl.className = 'on';
+    dlgEl.innerHTML = `<div class="dp dlgcard">${inner}</div>`;
+    const i = dlgEl.querySelector('input'); if (i) { i.focus(); i.select(); }
+  });
+}
+dlgEl.addEventListener('click', e => {
+  if (!dlgResolve) return;
+  if (e.target === dlgEl) return dlgResolve(null);
+  const b = e.target.closest('[data-v]');
+  if (b) dlgResolve(JSON.parse(b.dataset.v));
+});
+dlgEl.addEventListener('submit', e => { if (dlgResolve) dlgResolve(e.target.querySelector('input').value); });
+const jv = v => esc(JSON.stringify(v));
+const askConfirm = (msg, ok = 'apagar') => openDlg(`<p>${esc(msg)}</p><div class="row"><button type="button" data-v="false">cancelar</button><button type="button" class="primary" data-v="true">${ok}</button></div>`).then(v => v === true);
+const askAlert = msg => openDlg(`<p>${esc(msg)}</p><div class="row"><button type="button" class="primary" data-v="true">ok</button></div>`);
+const askText = (title, val) => openDlg(`<form><h3>${esc(title)}</h3><input type="text" value="${esc(val)}" autocomplete="off"><div class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></div></form>`);
+const askChoice = (title, opts, cur) => openDlg(`<h3>${esc(title)}</h3>${opts.map(([v, l]) => `<button type="button" class="optrow ${v === cur ? 'on' : ''}" data-v="${jv(v)}"><span class="rad"></span>${esc(l)}</button>`).join('')}`);
 
 /* =============== estado =============== */
 const KEY = 'rotinas-desenhadas.v1';
@@ -284,8 +337,8 @@ function viewTarefas() {
     </form>
     <div class="opts">
       <label class="opt"><span class="ck sm"><input type="checkbox" id="hidedone" ${S.hideDone ? 'checked' : ''}><i></i>${CHECK_SVG}</span> ocultar concluídas</label>
-      <label class="opt">ordenar por
-        <select data-act="sort"><option value="data" ${S.sort === 'data' ? 'selected' : ''}>data</option><option value="prio" ${S.sort === 'prio' ? 'selected' : ''}>prioridade</option></select></label>
+      <div class="opt">ordenar por
+        <button type="button" class="selbtn" data-act="choosesort">${S.sort === 'prio' ? 'prioridade' : 'data'}</button></div>
     </div>
     ${body || `<p class="empty">Folha em branco. Anote a primeira tarefa ✎</p>`}`;
 }
@@ -381,11 +434,11 @@ function viewHabitos() {
     ${ui.habitForm ? `
     <form class="form" data-form="habit">
       <label><span>nome do hábito</span><input type="text" name="name" placeholder="ex.: caminhar 20 min" autocomplete="off" required></label>
-      <label><span>com que frequência?</span>
-        <select name="type"><option value="daily">todo dia</option><option value="every">a cada X dias</option><option value="week">dias da semana</option></select></label>
-      <label class="hide" id="f-every"><span>a cada quantos dias?</span><input type="number" name="n" min="2" max="365" value="2"></label>
+      <div class="fld"><span>com que frequência?</span>
+        <input type="hidden" name="type" value="daily"><button type="button" class="selbtn" id="typebtn" data-act="choosetype">todo dia</button></div>
+      <div class="fld hide" id="f-every"><span>a cada quantos dias?</span>${stepper('n', 2, 2, 365)}</div>
       <div class="wd hide" id="f-week">${DIAS3.map((d, i) => `<label><input type="checkbox" name="d" value="${i}" ${[1,3,5].includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>
-      <label><span>meta: quantos dias para encher a barra?</span><input type="number" name="goal" min="1" max="365" value="21"></label>
+      <div class="fld"><span>meta: quantos dias para encher a barra?</span>${stepper('goal', 21, 1, 365)}</div>
       <div class="row"><button class="primary">desenhar hábito</button><button type="button" data-act="hcancel">cancelar</button></div>
     </form>` : `<div class="row"><button class="primary" data-act="hnew">+ novo hábito</button></div>`}`;
 }
@@ -450,7 +503,7 @@ const upd = (focus) => { save(); render(focus); };
 const find = (arr, id) => arr.find(x => x.id === id);
 const closeDp = () => { ui.dp = null; render(); };
 
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const a = el.dataset.act, id = el.dataset.id;
@@ -458,11 +511,11 @@ document.addEventListener('click', e => {
   if (a === 'tab') { ui.tab = el.dataset.k; ui.subFor = null; ui.draft = ''; render(); window.scrollTo(0, 0); }
   else if (a === 'sub') { ui.subFor = ui.subFor === id ? null : id; render('#subinput'); }
   else if (a === 'del') {
-    if (kids(id).length && !confirm('Apagar a tarefa e suas subtarefas?')) return;
+    if (kids(id).length && !(await askConfirm('Apagar a tarefa e suas subtarefas?'))) return;
     S.tasks = S.tasks.filter(x => x.id !== id && x.parent !== id); upd();
   }
   else if (a === 'edit') {
-    const t = find(S.tasks, id), v = prompt('Editar:', t.text);
+    const t = find(S.tasks, id), v = await askText('Editar tarefa', t.text);
     if (v && v.trim()) { t.text = v.trim(); upd(); }
   }
   else if (a === 'prio') { const t = find(S.tasks, id); t.prio = P(t) % 3 + 1; upd(); }
@@ -483,12 +536,30 @@ document.addEventListener('click', e => {
   else if (a === 'gotoday') { ui.sel = today(); ui.cal = ui.sel.slice(0, 7); render(); }
   else if (a === 'hnew') { ui.habitForm = true; render('[name=name]'); }
   else if (a === 'hcancel') { ui.habitForm = false; render(); }
-  else if (a === 'hdel') { if (confirm('Apagar este hábito e o progresso dele?')) { S.habits = S.habits.filter(h => h.id !== id); upd(); } }
-  else if (a === 'gdel') { e.stopPropagation(); if (confirm('Apagar esta meta?')) { S.goals = S.goals.filter(g => g.id !== id); upd(); } }
+  else if (a === 'hdel') { if (await askConfirm('Apagar este hábito e o progresso dele?')) { S.habits = S.habits.filter(h => h.id !== id); upd(); } }
+  else if (a === 'gdel') { if (await askConfirm('Apagar esta meta?')) { S.goals = S.goals.filter(g => g.id !== id); upd(); } }
+  else if (a === 'choosesort') {
+    const v = await askChoice('Ordenar por', [['data', 'data'], ['prio', 'prioridade']], S.sort);
+    if (v) { S.sort = v; upd(); }
+  }
+  else if (a === 'choosetype') {
+    const f = el.closest('form'), cur = f.elements.type.value;
+    const v = await askChoice('Com que frequência?', [['daily', 'todo dia'], ['every', 'a cada X dias'], ['week', 'dias da semana']], cur);
+    if (v) {
+      f.elements.type.value = v;
+      el.textContent = { daily: 'todo dia', every: 'a cada X dias', week: 'dias da semana' }[v];
+      $('#f-every').classList.toggle('hide', v !== 'every');
+      $('#f-week').classList.toggle('hide', v !== 'week');
+    }
+  }
+  else if (a === 'step') {
+    const i = el.parentNode.querySelector('input'), min = +i.dataset.min, max = +i.dataset.max;
+    i.value = Math.min(max, Math.max(min, (parseInt(i.value, 10) || min) + Number(el.dataset.d)));
+  }
   else if (a === 'gtoggle') { const g = find(S.goals, id); g.done = !g.done; upd(); }
 });
 
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.dp) closeDp(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (dlgResolve) dlgResolve(null); else if (ui.dp) closeDp(); });
 document.addEventListener('input', e => { if (e.target.id === 'newtask') ui.draft = e.target.value; });
 
 document.addEventListener('change', e => {
@@ -499,13 +570,8 @@ document.addEventListener('change', e => {
     else if (el.checked === false) { const p = find(S.tasks, t.parent); if (p) p.done = false; }
     upd();
   }
-  else if (a === 'sort') { S.sort = el.value; upd(); }
   else if (a === 'hlog') { const h = find(S.habits, id), t0 = today(); if (el.checked) h.log[t0] = 1; else delete h.log[t0]; upd(); }
   else if (el.id === 'hidedone') { S.hideDone = el.checked; upd(); }
-  else if (el.name === 'type') {
-    $('#f-every').classList.toggle('hide', el.value !== 'every');
-    $('#f-week').classList.toggle('hide', el.value !== 'week');
-  }
 });
 
 document.addEventListener('submit', e => {
@@ -537,7 +603,7 @@ document.addEventListener('submit', e => {
     const h = { id: uid(), name: fd.get('name').trim(), type, start: today(), goal: Math.max(1, +fd.get('goal') || 21), log: {} };
     if (!h.name) return;
     if (type === 'every') { h.n = Math.max(2, +fd.get('n') || 2); }
-    if (type === 'week') { h.days = fd.getAll('d').map(Number); if (!h.days.length) { alert('Escolha pelo menos um dia da semana.'); return; } }
+    if (type === 'week') { h.days = fd.getAll('d').map(Number); if (!h.days.length) { askAlert('Escolha pelo menos um dia da semana.'); return; } }
     S.habits.push(h); ui.habitForm = false; upd();
   }
 });
