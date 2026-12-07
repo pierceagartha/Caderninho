@@ -204,6 +204,23 @@ input[type=number]{-moz-appearance:textfield}
 .optrow.on .rad::after{content:"";position:absolute;inset:4px;background:var(--blue);border-radius:55% 45% 50% 50%/45% 55% 50% 50%}
 .optrow.on{color:var(--blue)}
 
+textarea{width:100%;border:2px solid var(--ink);border-radius:var(--wob);background:transparent;font:inherit;color:inherit;padding:4px 10px;resize:none;outline:none;line-height:1.25}
+textarea:focus{background:rgba(247,226,122,.35);border-radius:var(--wob2)}
+textarea::placeholder{color:var(--pencil);opacity:.8}
+.bt{display:inline-block;border:2px solid var(--ink);border-radius:var(--wob);padding:4px 14px;cursor:pointer;background:rgba(255,255,255,.35)}
+.bt:active{background:var(--hl)}
+.gimg{display:block;max-width:100%;max-height:230px;margin:0 auto 8px;border:6px solid #fff;box-shadow:1px 3px 0 rgba(0,0,0,.25);transform:rotate(-1.5deg)}
+.note .gimg{max-height:170px;border-width:5px;margin:2px auto 8px}
+.note .gd{font-family:'Patrick Hand',cursive;font-size:16px;line-height:1.25;margin-top:8px;border-top:1.5px dashed rgba(42,42,58,.35);padding-top:6px;color:var(--ink)}
+.note .gd b{font-weight:400;color:var(--blue);display:block;margin-top:4px}
+.note .ckn{position:absolute;top:10px;left:10px;z-index:3}
+.note.hasck{padding-top:40px}
+.dlgcard{max-height:88vh;overflow:auto}
+.dlgcard .fld{margin-top:2px}
+.dlgcard .gimg{max-height:130px}
+.dlgcard textarea{font-size:19px}
+.dlgcard .row.sp{justify-content:space-between}
+
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -255,21 +272,79 @@ dlgEl.addEventListener('click', e => {
   const b = e.target.closest('[data-v]');
   if (b) dlgResolve(JSON.parse(b.dataset.v));
 });
-dlgEl.addEventListener('submit', e => { if (dlgResolve) dlgResolve(e.target.querySelector('input').value); });
+dlgEl.addEventListener('submit', e => {
+  if (!dlgResolve) return;
+  const f = e.target;
+  if (f.dataset.goal !== undefined) dlgResolve(Object.fromEntries(new FormData(f)));
+  else dlgResolve(f.querySelector('input').value);
+});
 const jv = v => esc(JSON.stringify(v));
 const askConfirm = (msg, ok = 'apagar') => openDlg(`<p>${esc(msg)}</p><div class="row"><button type="button" data-v="false">cancelar</button><button type="button" class="primary" data-v="true">${ok}</button></div>`).then(v => v === true);
 const askAlert = msg => openDlg(`<p>${esc(msg)}</p><div class="row"><button type="button" class="primary" data-v="true">ok</button></div>`);
 const askText = (title, val) => openDlg(`<form><h3>${esc(title)}</h3><input type="text" value="${esc(val)}" autocomplete="off"><div class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></div></form>`);
 const askChoice = (title, opts, cur) => openDlg(`<h3>${esc(title)}</h3>${opts.map(([v, l]) => `<button type="button" class="optrow ${v === cur ? 'on' : ''}" data-v="${jv(v)}"><span class="rad"></span>${esc(l)}</button>`).join('')}`);
 
+function readPhoto(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 900 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.72));
+      };
+      img.onerror = rej; img.src = r.result;
+    };
+    r.onerror = rej; r.readAsDataURL(file);
+  });
+}
+
+async function openGoal(id) {
+  const g = S.goals.find(x => x.id === id);
+  let photo = g.photo || null;
+  const area = () => `${photo ? `<img class="gimg" src="${photo}" alt="">` : ''}
+    <div class="row"><label class="bt">${photo ? 'trocar foto' : 'anexar foto'}<input type="file" accept="image/*" hidden></label>${photo ? '<button type="button" id="gprem">tirar foto</button>' : ''}</div>`;
+  const pr = openDlg(`<form data-goal>
+    <h3>Minha meta</h3>
+    <div id="gphoto">${area()}</div>
+    <div class="fld"><span>a meta</span><input type="text" name="text" value="${esc(g.text)}" autocomplete="off"></div>
+    <div class="fld"><span>Porquê que mexe com você</span><textarea name="why" rows="2">${esc(g.why || '')}</textarea></div>
+    <div class="fld"><span>Custo de ficar parado</span><textarea name="cost" rows="2">${esc(g.cost || '')}</textarea></div>
+    <div class="fld"><span>Provas de que é possível</span><textarea name="proof" rows="2">${esc(g.proof || '')}</textarea></div>
+    <div class="row sp"><button type="button" data-v='"del"'>apagar</button><button type="button" data-v='"toggle"'>${g.done ? 'reabrir' : 'conquistada!'}</button></div>
+    <div class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></div>
+  </form>`);
+  const wire = () => {
+    const box = dlgEl.querySelector('#gphoto'); if (!box) return;
+    box.querySelector('input[type=file]').onchange = async ev => {
+      const f = ev.target.files[0]; if (!f) return;
+      try { photo = await readPhoto(f); } catch (e) { askAlert('Não consegui abrir essa foto.'); return; }
+      box.innerHTML = area(); wire();
+    };
+    const rm = box.querySelector('#gprem'); if (rm) rm.onclick = () => { photo = null; box.innerHTML = area(); wire(); };
+  };
+  wire();
+  const v = await pr;
+  if (!v) return;
+  if (v === 'del') { if (await askConfirm('Apagar esta meta?')) { S.goals = S.goals.filter(x => x.id !== id); upd(); } return; }
+  const old = { ...g };
+  if (v === 'toggle') { g.done = !g.done; upd(); return; }
+  Object.assign(g, { text: (v.text || '').trim() || g.text, why: v.why.trim(), cost: v.cost.trim(), proof: v.proof.trim(), photo });
+  if (!save()) { Object.assign(g, old); askAlert('Não coube na memória do aparelho. Tente uma foto menor ou apague outras fotos.'); return; }
+  render();
+}
+
 /* =============== estado =============== */
 const KEY = 'rotinas-desenhadas.v1';
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-S = Object.assign({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data' }, S || {});
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+S = Object.assign({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data', goalDetails: false }, S || {});
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } };
 
-const ui = { tab: 'tarefas', cal: today().slice(0, 7), sel: today(), subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
+const ui = { tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
 
 const TABS = [['tarefas','Tarefas'],['habitos','Hábitos'],['metas','Metas'],['agenda','Calendário'],['ideias','Ideias']];
 
@@ -454,9 +529,14 @@ function viewHabitos() {
 /* =============== metas =============== */
 function noteHTML(g) {
   const r = (hash(g.id) % 7) - 3;
-  return `<div class="note ${g.done ? 'done' : ''}" style="transform:rotate(${r}deg)" data-act="gtoggle" data-id="${g.id}">
+  const det = S.goalDetails ? [['Porquê que mexe comigo', g.why], ['Custo de ficar parado', g.cost], ['Provas de que é possível', g.proof]].filter(x => x[1]) : [];
+  return `<div class="note hasck ${g.done ? 'done' : ''}" style="transform:rotate(${r}deg)" data-act="gopen" data-id="${g.id}">
+    <span class="ckn">${ck(g.done, `data-act="gcheck" data-id="${g.id}"`, 'sm')}</span>
     <button class="ghost x" data-act="gdel" data-id="${g.id}" title="apagar">✕</button>
-    <span class="t">${esc(g.text)}</span>${g.done ? '<span class="stamp">conquistada</span>' : ''}</div>`;
+    ${g.photo ? `<img class="gimg" src="${g.photo}" alt="">` : ''}
+    <span class="t">${esc(g.text)}</span>
+    ${det.length ? `<div class="gd">${det.map(([k, v]) => `<b>${k}</b>${esc(v)}`).join('')}</div>` : ''}
+    ${g.done ? '<span class="stamp">conquistada</span>' : ''}</div>`;
 }
 function viewMetas() {
   const pend = S.goals.filter(g => !g.done), done = S.goals.filter(g => g.done);
@@ -466,9 +546,11 @@ function viewMetas() {
       <input type="text" class="grow" id="newgoal" placeholder="escreva uma meta…" autocomplete="off">
       <button class="primary">fixar</button>
     </form>
-    ${pend.length ? `<div class="wall">${pend.map(noteHTML).join('')}</div><p class="sub">Toque numa meta para marcá-la como conquistada.</p>`
+    <label class="opt"><span class="ck sm"><input type="checkbox" id="gdetails" ${S.goalDetails ? 'checked' : ''}><i></i>${CHECK_SVG}</span> mostrar detalhes nas folhinhas</label>
+    ${pend.length ? `<div class="wall">${pend.map(noteHTML).join('')}</div><p class="sub">Toque numa meta para abrir, escrever detalhes e anexar uma foto.</p>`
       : `<p class="empty">${done.length ? 'Nenhuma meta em andamento. Que tal escrever a próxima?' : 'O mural está vazio. Escreva aonde você quer chegar.'}</p>`}
-    ${done.length ? `<h2>Metas concluídas · ${done.length}</h2><div class="wall">${done.map(noteHTML).join('')}</div><p class="sub">Toque de novo para devolver ao mural.</p>` : ''}`;
+    ${done.length ? `<div class="row" style="margin-top:14px"><button data-act="gshowdone">${ui.showDoneGoals ? 'ocultar' : 'mostrar'} metas concluídas (${done.length})</button></div>` : ''}
+    ${done.length && ui.showDoneGoals ? `<div class="wall">${done.map(noteHTML).join('')}</div>` : ''}`;
 }
 
 /* =============== ideias =============== */
@@ -515,6 +597,7 @@ const find = (arr, id) => arr.find(x => x.id === id);
 const closeDp = () => { ui.dp = null; render(); };
 
 document.addEventListener('click', async e => {
+  if (e.target.closest('.ck')) return; // caixinhas reagem no evento 'change'
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const a = el.dataset.act, id = el.dataset.id;
@@ -567,7 +650,8 @@ document.addEventListener('click', async e => {
     const i = el.parentNode.querySelector('input'), min = +i.dataset.min, max = +i.dataset.max;
     i.value = Math.min(max, Math.max(min, (parseInt(i.value, 10) || min) + Number(el.dataset.d)));
   }
-  else if (a === 'gtoggle') { const g = find(S.goals, id); g.done = !g.done; upd(); }
+  else if (a === 'gopen') openGoal(id);
+  else if (a === 'gshowdone') { ui.showDoneGoals = !ui.showDoneGoals; render(); }
 });
 
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (dlgResolve) dlgResolve(null); else if (ui.dp) closeDp(); });
@@ -583,6 +667,8 @@ document.addEventListener('change', e => {
   }
   else if (a === 'hlog') { const h = find(S.habits, id), t0 = today(); if (el.checked) h.log[t0] = 1; else delete h.log[t0]; upd(); }
   else if (el.name === 'indef') { $('#f-goal').classList.toggle('hide', el.checked); }
+  else if (a === 'gcheck') { const g = find(S.goals, id); g.done = el.checked; upd(); }
+  else if (el.id === 'gdetails') { S.goalDetails = el.checked; upd(); }
   else if (el.id === 'hidedone') { S.hideDone = el.checked; upd(); }
 });
 
