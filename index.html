@@ -264,6 +264,13 @@ textarea::placeholder{color:var(--pencil);opacity:.8}
 .backup{margin-top:34px}
 .backup h2{font-size:28px;margin:0}
 #modal{z-index:40}
+.bilhete{margin:12px 0 4px;padding:8px 14px;background:#fbf6a8;font-family:'Caveat',cursive;font-size:26px;line-height:1.1;box-shadow:2px 3px 0 rgba(42,42,58,.2);border-radius:3px 12px 4px 10px/10px 4px 12px 3px;transform:rotate(-.8deg);position:relative}
+.bilhete::before{content:"";position:absolute;top:-9px;left:24px;width:60px;height:18px;background:rgba(255,255,255,.55);border:1px solid rgba(42,42,58,.15);transform:rotate(-4deg)}
+small.rw,.gr{display:block;font-family:'Patrick Hand',cursive;font-size:16px;line-height:18px;color:#9a3b30}
+.gr{margin-top:6px;font-size:17px}
+.rrow{display:flex;align-items:flex-start;gap:6px;min-height:32px;line-height:28px}
+.rrow .tx2{flex:1}
+.party{display:block;margin:0 auto 4px;width:70px;height:70px}
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -319,6 +326,7 @@ dlgEl.addEventListener('submit', e => {
   if (!dlgResolve) return;
   const f = e.target;
   if (f.dataset.goal !== undefined) dlgResolve(Object.fromEntries(new FormData(f)));
+  else if (f.dataset.task !== undefined) dlgResolve(Object.fromEntries(new FormData(f)));
   else if (f.dataset.note !== undefined) dlgResolve(Object.fromEntries(new FormData(f)));
   else if (f.dataset.catch !== undefined) dlgResolve(new FormData(f).getAll('c'));
   else dlgResolve(f.querySelector('input').value);
@@ -359,6 +367,7 @@ async function openGoal(id) {
     <div class="fld"><span>Porquê que mexe com você</span><textarea name="why" rows="2">${esc(g.why || '')}</textarea></div>
     <div class="fld"><span>Custo de ficar parado</span><textarea name="cost" rows="2">${esc(g.cost || '')}</textarea></div>
     <div class="fld"><span>Provas de que é possível</span><textarea name="proof" rows="2">${esc(g.proof || '')}</textarea></div>
+    <div class="fld"><span>Recompensa ao atingir</span><input type="text" name="reward" value="${esc(g.reward || '')}" placeholder="ex.: uma viagem, um jantar especial" autocomplete="off"></div>
     <div class="row sp"><button type="button" data-v='"del"'>apagar</button><button type="button" data-v='"toggle"'>${g.done ? 'reabrir' : 'conquistada!'}</button></div>
     <div class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></div>
   </form>`);
@@ -376,8 +385,8 @@ async function openGoal(id) {
   if (!v) return;
   if (v === 'del') { if (await askConfirm('Apagar esta meta?')) { S.goals = S.goals.filter(x => x.id !== id); upd(); } return; }
   const old = { ...g };
-  if (v === 'toggle') { g.done = !g.done; upd(); return; }
-  Object.assign(g, { text: (v.text || '').trim() || g.text, why: v.why.trim(), cost: v.cost.trim(), proof: v.proof.trim(), photo });
+  if (v === 'toggle') { g.done = !g.done; upd(); if (g.done && g.reward) celebrate([`Meta conquistada! Sua recompensa: ${g.reward}`]); return; }
+  Object.assign(g, { text: (v.text || '').trim() || g.text, why: v.why.trim(), cost: v.cost.trim(), proof: v.proof.trim(), reward: (v.reward || '').trim(), photo });
   if (!save()) { Object.assign(g, old); askAlert('Não coube na memória do aparelho. Tente uma foto menor ou apague outras fotos.'); return; }
   render();
 }
@@ -386,7 +395,7 @@ async function openGoal(id) {
 const KEY = 'rotinas-desenhadas.v1';
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-const DEFAULTS = () => ({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data', goalDetails: false, notes: [], folders: [], notesSeeded: false });
+const DEFAULTS = () => ({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data', goalDetails: false, notes: [], folders: [], notesSeeded: false, rewards: [] });
 S = Object.assign(DEFAULTS(), S || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } };
 
@@ -416,7 +425,7 @@ function taskHTML(t) {
     <div class="task ${t.done ? 'done' : ''}" data-id="${t.id}">
       ${ck(t.done, `data-act="toggle" data-id="${t.id}"`)}
       ${!t.parent ? `<button class="pr p${P(t)}" title="prioridade ${PN[P(t)]} (toque para mudar)" data-act="prio" data-id="${t.id}">${'!'.repeat(P(t))}</button>` : ''}
-      <span class="tx" data-act="edit" data-id="${t.id}">${esc(t.text)}</span>
+      <span class="tx" data-act="edit" data-id="${t.id}">${esc(t.text)}${t.reward && !t.parent ? `<small class="rw">prêmio: ${esc(t.reward)}</small>` : ''}</span>
       <span class="tools">
         ${!t.parent ? `<button class="chip ${late ? 'late' : ''}" data-act="pickdate" data-id="${t.id}">${dlabel(t.date)}</button>` : ''}
         ${!t.parent ? `<button class="ghost" title="subtarefa" data-act="sub" data-id="${t.id}">+</button>` : ''}
@@ -448,6 +457,7 @@ function viewTarefas() {
     `<h3>${n}</h3>${a.sort(cmp).map(t => taskHTML(t)).join('')}`).join('');
   return `
     <h1>Tarefas</h1><span class="squig"></span>
+    ${motivation() ? `<div class="bilhete">${esc(motivation())}</div>` : ''}
     <form class="addform" data-form="task">
       <input type="text" id="newtask" placeholder="nova tarefa…" autocomplete="off" value="${esc(ui.draft)}">
       <div class="row">
@@ -460,6 +470,7 @@ function viewTarefas() {
       <label class="opt"><span class="ck sm"><input type="checkbox" id="hidedone" ${S.hideDone ? 'checked' : ''}><i></i>${CHECK_SVG}</span> ocultar concluídas</label>
       <div class="opt">ordenar por
         <button type="button" class="selbtn" data-act="choosesort">${S.sort === 'prio' ? 'prioridade' : 'data'}</button></div>
+      <button type="button" class="chip" data-act="rewards" style="margin-top:4px">recompensas${S.rewards.length ? ` (${S.rewards.length})` : ''}</button>
     </div>
     ${body || `<p class="empty">Folha em branco. Anote a primeira tarefa ✎</p>`}`;
 }
@@ -608,6 +619,7 @@ function noteHTML(g) {
     <button class="ghost x" data-act="gdel" data-id="${g.id}" title="apagar">✕</button>
     ${g.photo ? `<img class="gimg" src="${g.photo}" alt="">` : ''}
     <span class="t">${esc(g.text)}</span>
+    ${g.reward ? `<div class="gr">prêmio: ${esc(g.reward)}</div>` : ''}
     ${det.length ? `<div class="gd">${det.map(([k, v]) => `<b>${k}</b>${esc(v)}`).join('')}</div>` : ''}
     ${g.done ? '<span class="stamp">conquistada</span>' : ''}</div>`;
 }
@@ -772,8 +784,12 @@ document.addEventListener('click', async e => {
     S.tasks = S.tasks.filter(x => x.id !== id && x.parent !== id); upd();
   }
   else if (a === 'edit') {
-    const t = find(S.tasks, id), v = await askText('Editar tarefa', t.text);
-    if (v && v.trim()) { t.text = v.trim(); upd(); }
+    const t = find(S.tasks, id);
+    const v = await openDlg(`<form data-task><h3>Editar tarefa</h3>
+      <input type="text" name="text" value="${esc(t.text)}" autocomplete="off">
+      ${t.parent ? '' : `<div class="fld"><span>recompensa ao concluir (opcional)</span><input type="text" name="reward" value="${esc(t.reward || '')}" placeholder="ex.: um café" autocomplete="off"></div>`}
+      <div class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></div></form>`);
+    if (v && v.text.trim()) { t.text = v.text.trim(); if (!t.parent) t.reward = (v.reward || '').trim(); upd(); }
   }
   else if (a === 'prio') { const t = find(S.tasks, id); t.prio = P(t) % 3 + 1; upd(); }
   else if (a === 'newprio') { ui.newPrio = ui.newPrio % 3 + 1; render('#newtask'); }
@@ -814,6 +830,7 @@ document.addEventListener('click', async e => {
     i.value = Math.min(max, Math.max(min, (parseInt(i.value, 10) || min) + Number(el.dataset.d)));
   }
   else if (a === 'export') exportData();
+  else if (a === 'rewards') openRewards();
   else if (a === 'nnew') openNote(null);
   else if (a === 'nopen') openNote(id);
   else if (a === 'fsel') { ui.folder = id; render(); }
@@ -868,14 +885,16 @@ document.addEventListener('change', e => {
   if (el.id === 'importfile') { const f = el.files[0]; el.value = ''; if (f) importData(f); return; }
   if (a === 'toggle') {
     const t = find(S.tasks, id); t.done = el.checked;
-    if (!t.parent) kids(id).forEach(k => k.done = el.checked);
-    else if (el.checked === false) { const p = find(S.tasks, t.parent); if (p) p.done = false; }
-    upd();
+    if (!t.parent) { t.doneAt = el.checked ? today() : null; kids(id).forEach(k => k.done = el.checked); }
+    else if (el.checked === false) { const p = find(S.tasks, t.parent); if (p) { p.done = false; p.doneAt = null; } }
+    const lines = [];
+    if (el.checked && !t.parent) { if (t.reward) lines.push(`Tarefa concluída! Sua recompensa: ${t.reward}`); lines.push(...evalRewards()); }
+    upd(); celebrate(lines);
   }
   else if (a === 'hlog') { setDay(find(S.habits, id), today(), el.checked); upd(); }
   else if (a === 'hsub') { setSub(find(S.habits, id), today(), el.dataset.s, el.checked); upd(); }
   else if (el.name === 'indef') { $('#f-goal').classList.toggle('hide', el.checked); }
-  else if (a === 'gcheck') { const g = find(S.goals, id); g.done = el.checked; upd(); }
+  else if (a === 'gcheck') { const g = find(S.goals, id); g.done = el.checked; upd(); if (g.done && g.reward) celebrate([`Meta conquistada! Sua recompensa: ${g.reward}`]); }
   else if (el.id === 'gdetails') { S.goalDetails = el.checked; upd(); }
   else if (el.id === 'hidedone') { S.hideDone = el.checked; upd(); }
 });
@@ -913,6 +932,86 @@ document.addEventListener('submit', e => {
     S.habits.push(h); ui.habitForm = false; upd();
   }
 });
+
+/* =============== recompensas =============== */
+function celebrate(lines) {
+  if (dlgResolve || !lines.length) return;
+  return openDlg(`<svg class="party" viewBox="0 0 70 70"><path d="M35 5 L42 26 L64 27 L46 40 L53 62 L35 49 L17 62 L24 40 L6 27 L28 26Z" fill="#f7e27a" stroke="#2a2a3a" stroke-width="3.5" stroke-linejoin="round"/></svg>
+    <h3 style="text-align:center">Merecido!</h3>${lines.map(l => `<p style="text-align:center">${esc(l)}</p>`).join('')}
+    <div class="row" style="justify-content:center"><button class="primary" data-v="true">oba!</button></div>`);
+}
+function evalRewards() { // recompensas do dia que acabaram de ser conquistadas
+  const t0 = today(), lines = [];
+  const hoje = roots().filter(t => t.date === t0);
+  const feitas = roots().filter(t => t.done && t.doneAt === t0).length;
+  S.rewards.forEach(r => {
+    r.claimed = r.claimed || {};
+    if (r.claimed[t0]) return;
+    if (r.kind === 'day' ? hoje.length > 0 && hoje.every(t => t.done) : feitas >= r.n) {
+      r.claimed[t0] = 1;
+      lines.push(r.kind === 'day' ? `Dia fechado! Sua recompensa: ${r.text}` : `${r.n} tarefa${r.n > 1 ? 's' : ''} feita${r.n > 1 ? 's' : ''}! Sua recompensa: ${r.text}`);
+    }
+  });
+  return lines;
+}
+const plural = (n, a, b) => n === 1 ? a : b;
+function motivation() {
+  const t0 = today(), cand = [];
+  const pend = roots().filter(t => t.date === t0 && !t.done);
+  const feitas = roots().filter(t => t.done && t.doneAt === t0).length;
+  S.rewards.forEach(r => {
+    if ((r.claimed || {})[t0]) return;
+    const n = r.kind === 'day' ? pend.length : Math.max(0, r.n - feitas);
+    if (n > 0) cand.push({ n, r: r.text });
+  });
+  pend.forEach(t => { if (t.reward) cand.push({ n: 1, r: t.reward }); });
+  if (cand.length) {
+    cand.sort((a, b) => a.n - b.n);
+    const { n, r } = cand[0], tt = plural(n, 'tarefa', 'tarefas');
+    const T = [
+      `Se você fizer ${n} ${tt}, vai ficar tudo bem, pois terá ${r} depois.`,
+      `${plural(n, 'Falta', 'Faltam')} ${n} ${tt} e depois: ${r}. Bora!`,
+      `${n} ${plural(n, 'passo', 'passos')} até ${r}. Respira e vai.`,
+      `${r} está esperando por você. ${plural(n, 'Falta', 'Faltam')} só ${n}.`,
+      `Faça ${n === 1 ? 'esta última' : n} e ${r} é seu.`,
+    ];
+    return T[Math.abs(hash(t0 + r)) % T.length];
+  }
+  const gs = S.goals.filter(g => !g.done && g.reward);
+  if (gs.length) {
+    const g = gs[Math.abs(hash(t0)) % gs.length];
+    return [`Cada passo de hoje te leva a "${g.text}", e depois vem: ${g.reward}.`, `Lembre do prêmio: ${g.reward}. Falta pouco para "${g.text}".`][Math.abs(hash(t0 + g.id)) % 2];
+  }
+  return '';
+}
+async function openRewards() {
+  let kind = 'day', keep = '';
+  const body = () => `<h3>Recompensas</h3>
+    <p class="sub">Combine um prêmio com você mesmo. O Caderninho lembra e comemora quando você chegar lá.</p>
+    ${S.rewards.map(r => `<div class="rrow"><span class="tx2">${esc(r.text)} <span class="sub">· ${r.kind === 'day' ? 'ao fechar o dia' : `ao fazer ${r.n} ${plural(r.n, 'tarefa', 'tarefas')} no dia`}</span></span><button type="button" class="ghost" data-del="${r.id}">✕</button></div>`).join('') || '<p class="empty">Nenhuma ainda.</p>'}
+    <div class="fld"><span>nova recompensa</span><input type="text" id="rtext" placeholder="ex.: um sorvete, 1h de jogo, um café" autocomplete="off"></div>
+    <div class="fchips"><button type="button" class="fchip ${kind === 'day' ? 'on' : ''}" data-k="day">ao fechar o dia</button><button type="button" class="fchip ${kind === 'count' ? 'on' : ''}" data-k="count">ao fazer X tarefas</button></div>
+    ${kind === 'count' ? `<div class="fld"><span>quantas tarefas no dia?</span>${stepper('rn', 3, 1, 50)}</div>` : ''}
+    <div class="row sp"><button type="button" data-v="null">fechar</button><button type="button" class="primary" data-add="1">adicionar</button></div>`;
+  const pr = openDlg('');
+  const card = dlgEl.querySelector('.dlgcard');
+  const draw = () => { card.innerHTML = body(); card.querySelector('#rtext').value = keep; };
+  draw();
+  card.addEventListener('click', e => {
+    keep = card.querySelector('#rtext').value;
+    const d = e.target.closest('[data-del]'), k = e.target.closest('[data-k]');
+    if (d) { S.rewards = S.rewards.filter(r => r.id !== d.dataset.del); save(); draw(); }
+    else if (k) { kind = k.dataset.k; draw(); }
+    else if (e.target.closest('[data-add]')) {
+      const text = keep.trim();
+      if (!text) { card.querySelector('#rtext').focus(); return; }
+      const n = kind === 'count' ? Math.max(1, parseInt(card.querySelector('[name=rn]').value, 10) || 3) : 0;
+      S.rewards.push({ id: uid(), text, kind, n, claimed: {} }); keep = ''; save(); draw();
+    }
+  });
+  await pr;
+  render();
+}
 
 /* =============== ontem: o que ficou sem marcar? =============== */
 async function checkNewDay() {
