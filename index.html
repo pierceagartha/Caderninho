@@ -427,6 +427,7 @@ const TABS = [['tarefas','Tarefas'],['habitos','Hábitos'],['metas','Metas'],['a
 const kids = id => S.tasks.filter(t => t.parent === id);
 const roots = () => S.tasks.filter(t => !t.parent);
 
+const SORTS = { data: 'data', prio: 'prioridade', datapri: 'data + prioridade' };
 const P = t => t.prio || 2;
 const PN = ['', 'baixa', 'média', 'alta'];
 const prSym = p => `<span class="pr p${p}">${'!'.repeat(p)}</span>`;
@@ -469,16 +470,17 @@ function viewTarefas() {
   if (S.hideDone) rs = rs.filter(t => !t.done);
   const open = rs.filter(t => !t.done);
   const future = open.filter(t => t.date && t.date > t0);
-  const now = open.filter(t => !(t.date && t.date > t0)); // futuras ficam numa seção própria
-  const groups = S.sort === 'prio'
-    ? [['Prioridade alta', now.filter(t => P(t) === 3)], ['Prioridade média', now.filter(t => P(t) === 2)],
-       ['Prioridade baixa', now.filter(t => P(t) === 1)]]
-    : [['Atrasadas', now.filter(t => t.date && t.date < t0)], ['Hoje', now.filter(t => t.date === t0)],
-       ['Sem data', now.filter(t => !t.date)]];
-  const cmp = S.sort === 'prio' ? byPrio : byDate;
+  const mode = S.sort; // 'data' | 'prio' (só prioridade, ignora o dia) | 'datapri' (prioridade, desempate por data)
+  const now = mode === 'prio' ? open : open.filter(t => !(t.date && t.date > t0)); // futuras ficam numa seção própria
+  const prioGroups = [['Prioridade alta', now.filter(t => P(t) === 3)], ['Prioridade média', now.filter(t => P(t) === 2)],
+       ['Prioridade baixa', now.filter(t => P(t) === 1)]];
+  const groups = mode === 'data'
+    ? [['Atrasadas', now.filter(t => t.date && t.date < t0)], ['Hoje', now.filter(t => t.date === t0)], ['Sem data', now.filter(t => !t.date)]]
+    : prioGroups;
+  const cmp = mode === 'data' ? byDate : mode === 'datapri' ? byPrio : (x, y) => P(y) - P(x);
   const sec = (title, inner) => `<div class="sec"><h2>${title}</h2><span class="squig"></span>${inner}</div>`;
   let body = groups.filter(g => g[1].length).map(([n, a]) => sec(n, a.sort(cmp).map(t => taskHTML(t)).join(''))).join('');
-  if (future.length) {
+  if (future.length && mode !== 'prio') {
     body += `<div class="sec"><h2 class="tog ${ui.showFuture ? 'open' : ''}" data-act="showfuture">Mais pra frente · ${future.length} <span class="car">›</span></h2><span class="squig"></span>${ui.showFuture ? future.sort(cmp).map(t => taskHTML(t)).join('') : ''}</div>`;
   }
   const doneList = rs.filter(t => t.done);
@@ -497,7 +499,7 @@ function viewTarefas() {
     <div class="opts">
       <label class="opt"><span class="ck sm"><input type="checkbox" id="hidedone" ${S.hideDone ? 'checked' : ''}><i></i>${CHECK_SVG}</span> ocultar concluídas</label>
       <div class="opt">ordenar por
-        <button type="button" class="selbtn" data-act="choosesort">${S.sort === 'prio' ? 'prioridade' : 'data'}</button></div>
+        <button type="button" class="selbtn" data-act="choosesort">${SORTS[S.sort] || 'data'}</button></div>
       <button type="button" class="chip" data-act="rewards" style="margin-top:4px">recompensas${S.rewards.length ? ` (${S.rewards.length})` : ''}</button>
     </div>
     ${body || `<p class="empty">Folha em branco. Anote a primeira tarefa ✎</p>`}`;
@@ -841,7 +843,7 @@ document.addEventListener('click', async e => {
   else if (a === 'hdel') { if (await askConfirm('Apagar este hábito e o progresso dele?')) { S.habits = S.habits.filter(h => h.id !== id); upd(); } }
   else if (a === 'gdel') { if (await askConfirm('Apagar esta meta?')) { S.goals = S.goals.filter(g => g.id !== id); upd(); } }
   else if (a === 'choosesort') {
-    const v = await askChoice('Ordenar por', [['data', 'data'], ['prio', 'prioridade']], S.sort);
+    const v = await askChoice('Ordenar por', Object.entries(SORTS), S.sort);
     if (v) { S.sort = v; upd(); }
   }
   else if (a === 'choosetype') {
