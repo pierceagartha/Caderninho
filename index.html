@@ -290,7 +290,8 @@ small.rw,.gr{display:block;font-family:'Patrick Hand',cursive;font-size:16px;lin
 .tw{padding:7px 0 8px;border-bottom:1.5px dashed rgba(122,122,133,.4)}
 .subs .tw{padding:3px 0;border-bottom:0}
 .subs{margin-bottom:2px}
-
+.ffilter{margin:4px 0 2px}
+.ffilter .chip{opacity:.85}
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -419,7 +420,7 @@ const DEFAULTS = () => ({ tasks: [], habits: [], goals: [], hideDone: false, sor
 S = Object.assign(DEFAULTS(), S || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } };
 
-const ui = { day: today(), folder: 'all', tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showFuture: false, showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
+const ui = { day: today(), folder: 'all', tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showFuture: false, futureDay: null, showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
 
 const TABS = [['tarefas','Tarefas'],['habitos','Hábitos'],['metas','Metas'],['agenda','Calendário'],['notas','Notas']];
 
@@ -480,8 +481,12 @@ function viewTarefas() {
   const cmp = mode === 'data' ? byDate : mode === 'datapri' ? byPrio : (x, y) => P(y) - P(x);
   const sec = (title, inner) => `<div class="sec"><h2>${title}</h2><span class="squig"></span>${inner}</div>`;
   let body = groups.filter(g => g[1].length).map(([n, a]) => sec(n, a.sort(cmp).map(t => taskHTML(t)).join(''))).join('');
+  if (ui.futureDay && ui.futureDay <= t0) ui.futureDay = null;
   if (future.length && mode !== 'prio') {
-    body += `<div class="sec"><h2 class="tog ${ui.showFuture ? 'open' : ''}" data-act="showfuture">Mais pra frente · ${future.length} <span class="car">›</span></h2><span class="squig"></span>${ui.showFuture ? future.sort(cmp).map(t => taskHTML(t)).join('') : ''}</div>`;
+    const shown = ui.futureDay ? future.filter(t => t.date === ui.futureDay) : future;
+    const inner = ui.showFuture ? `<div class="row ffilter"><button class="chip" data-act="ffilter">${ui.futureDay ? 'dia ' + shortDate(ui.futureDay) : 'filtrar por dia'}</button>${ui.futureDay ? '<button class="ghost" data-act="fclear" title="limpar filtro">✕</button>' : ''}</div>`
+      + (shown.length ? shown.sort(cmp).map(t => taskHTML(t)).join('') : '<p class="empty">Nada marcado para esse dia.</p>') : '';
+    body += `<div class="sec"><h2 class="tog ${ui.showFuture ? 'open' : ''}" data-act="showfuture">Mais pra frente · ${future.length}${ui.futureDay ? ' · ' + shortDate(ui.futureDay) : ''} <span class="car">›</span></h2><span class="squig"></span>${inner}</div>`;
   }
   const doneList = rs.filter(t => t.done);
   if (doneList.length) body += sec('Concluídas', doneList.sort(cmp).map(t => taskHTML(t)).join(''));
@@ -544,6 +549,11 @@ function viewAgenda() {
     ${list.length ? list.map(t => taskHTML(t)).join('') : `<p class="empty">Nada marcado para este dia.</p>`}`;
 }
 
+function pendMap() {
+  const pend = {};
+  S.tasks.forEach(t => { if (!t.parent && t.date && !t.done) pend[t.date] = (pend[t.date] || 0) + 1; });
+  return pend;
+}
 function renderModal() {
   const el = $('#modal');
   if (!ui.dp) { el.className = ''; el.innerHTML = ''; return; }
@@ -551,8 +561,8 @@ function renderModal() {
   el.className = 'on';
   el.innerHTML = `<div class="dp" data-act="noop">
     <div class="calhead"><button type="button" data-act="dpmonth" data-n="-1">‹</button><h2>${MESES[m - 1]} ${y}</h2><button type="button" data-act="dpmonth" data-n="1">›</button></div>
-    ${monthGrid(ui.dp.month, ui.dp.value, 'dpday')}
-    <div class="row"><button type="button" data-act="dptoday">hoje</button><button type="button" data-act="dpclear">sem data</button><button type="button" data-act="dpclose">cancelar</button></div>
+    ${monthGrid(ui.dp.month, ui.dp.value, 'dpday', ui.dp.dots ? pendMap() : {})}
+    <div class="row"><button type="button" data-act="dptoday">hoje</button><button type="button" data-act="dpclear">${ui.dp.clearLabel || 'sem data'}</button><button type="button" data-act="dpclose">cancelar</button></div>
   </div>`;
 }
 
@@ -807,7 +817,7 @@ document.addEventListener('click', async e => {
   if (!el) return;
   const a = el.dataset.act, id = el.dataset.id;
   if (a === 'noop') return;
-  if (/^(newprio|pickdate|dp\w+|pick|month|gotoday|prio|showfuture)$/.test(a)) document.activeElement && document.activeElement.blur(); // nunca abrir o teclado por esses toques
+  if (/^(ffilter|newprio|pickdate|dp\w+|pick|month|gotoday|prio|showfuture)$/.test(a)) document.activeElement && document.activeElement.blur(); // nunca abrir o teclado por esses toques
   if (a === 'tab') { ui.tab = el.dataset.k; ui.subFor = null; ui.draft = ''; render(); window.scrollTo(0, 0); }
   else if (a === 'sub') { ui.subFor = ui.subFor === id ? null : id; render('#subinput'); }
   else if (a === 'del') {
@@ -862,6 +872,12 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'export') exportData();
   else if (a === 'rewards') openRewards();
+  else if (a === 'ffilter') {
+    const first = roots().filter(t => !t.done && t.date > today()).map(t => t.date).sort()[0];
+    ui.dp = { target: 'ff', value: ui.futureDay, month: (ui.futureDay || first || today()).slice(0, 7), cb: v => { ui.futureDay = v; }, clearLabel: 'limpar filtro', dots: true };
+    render();
+  }
+  else if (a === 'fclear') { ui.futureDay = null; render(); }
   else if (a === 'showfuture') { ui.showFuture = !ui.showFuture; render(); }
   else if (a === 'nnew') openNote(null);
   else if (a === 'nopen') openNote(id);
