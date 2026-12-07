@@ -412,14 +412,21 @@ function nextDue(h) {
   for (let i = 1; i < 400; i++) { const s = addDays(today(), i); if (dueOn(h, s)) return s; }
   return null;
 }
+function dueCount(h) {
+  let n = 0; const t0 = today();
+  for (let s = h.start; s <= t0; s = addDays(s, 1)) if (dueOn(h, s)) n++;
+  return n;
+}
 function viewHabitos() {
   const t0 = today();
   const cards = S.habits.map(h => {
     const done = Object.keys(h.log).length;
-    const pct = Math.min(100, Math.round(done / h.goal * 100));
+    const open = !h.goal; // meta indefinida: compara com os dias já passados
+    const total = open ? Math.max(dueCount(h), done) : h.goal;
+    const pct = total ? Math.min(100, Math.round(done / total * 100)) : 0;
     const due = dueOn(h, t0);
     const nx = due ? null : nextDue(h);
-    const segs = Math.min(h.goal, 30);
+    const segs = Math.max(1, Math.min(total, 30));
     return `<div class="habit ${due ? '' : 'off'}">
       <div class="top">
         ${due ? ck(!!h.log[t0], `data-act="hlog" data-id="${h.id}"`) : `<span class="ck"></span>`}
@@ -427,7 +434,7 @@ function viewHabitos() {
         <button class="ghost" data-act="hdel" data-id="${h.id}" title="apagar">✕</button>
       </div>
       <div class="bar"><div class="fill ${pct >= 100 ? 'full' : ''}" style="width:${pct}%"></div><div class="ticks">${'<i></i>'.repeat(segs)}</div></div>
-      <div class="pct"><span>${done} de ${h.goal} dias</span><span>${pct >= 100 ? 'meta cumprida!' : pct + '%'}</span></div>
+      <div class="pct"><span>${done} de ${total} dias${open ? ' · sem prazo' : ''}</span><span>${!open && pct >= 100 ? 'meta cumprida!' : pct + '%'}</span></div>
     </div>`;
   }).join('');
   return `
@@ -440,26 +447,30 @@ function viewHabitos() {
         <input type="hidden" name="type" value="daily"><button type="button" class="selbtn" id="typebtn" data-act="choosetype">todo dia</button></div>
       <div class="fld hide" id="f-every"><span>a cada quantos dias?</span>${stepper('n', 2, 2, 365)}</div>
       <div class="wd hide" id="f-week">${DIAS3.map((d, i) => `<label><input type="checkbox" name="d" value="${i}" ${[1,3,5].includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>
-      <div class="fld"><span>meta: quantos dias para encher a barra?</span>${stepper('goal', 21, 1, 365)}</div>
+      <div class="fld" id="f-goal"><span>meta: quantos dias para encher a barra?</span>${stepper('goal', 21, 1, 365)}</div>
+      <label class="opt" style="margin:0"><span class="ck sm"><input type="checkbox" name="indef"><i></i>${CHECK_SVG}</span> sem prazo (indefinido): conta os dias que passarem</label>
       <div class="row"><button class="primary">desenhar hábito</button><button type="button" data-act="hcancel">cancelar</button></div>
     </form>` : `<div class="row"><button class="primary" data-act="hnew">+ novo hábito</button></div>`}`;
 }
 
 /* =============== metas =============== */
+function noteHTML(g) {
+  const r = (hash(g.id) % 7) - 3;
+  return `<div class="note ${g.done ? 'done' : ''}" style="transform:rotate(${r}deg)" data-act="gtoggle" data-id="${g.id}">
+    <button class="ghost x" data-act="gdel" data-id="${g.id}" title="apagar">✕</button>
+    <span class="t">${esc(g.text)}</span>${g.done ? '<span class="stamp">conquistada</span>' : ''}</div>`;
+}
 function viewMetas() {
-  const notes = S.goals.map(g => {
-    const r = (hash(g.id) % 7) - 3;
-    return `<div class="note ${g.done ? 'done' : ''}" style="transform:rotate(${r}deg)" data-act="gtoggle" data-id="${g.id}">
-      <button class="ghost x" data-act="gdel" data-id="${g.id}" title="apagar">✕</button>
-      <span class="t">${esc(g.text)}</span>${g.done ? '<span class="stamp">conquistada</span>' : ''}</div>`;
-  }).join('');
+  const pend = S.goals.filter(g => !g.done), done = S.goals.filter(g => g.done);
   return `
     <h1>Metas</h1><span class="squig"></span>
     <form class="row addrow" data-form="goal">
       <input type="text" class="grow" id="newgoal" placeholder="escreva uma meta…" autocomplete="off">
       <button class="primary">fixar</button>
     </form>
-    ${notes ? `<div class="wall">${notes}</div><p class="sub">Toque numa meta para marcá-la como conquistada.</p>` : `<p class="empty">O mural está vazio. Escreva aonde você quer chegar.</p>`}`;
+    ${pend.length ? `<div class="wall">${pend.map(noteHTML).join('')}</div><p class="sub">Toque numa meta para marcá-la como conquistada.</p>`
+      : `<p class="empty">${done.length ? 'Nenhuma meta em andamento. Que tal escrever a próxima?' : 'O mural está vazio. Escreva aonde você quer chegar.'}</p>`}
+    ${done.length ? `<h2>Metas concluídas · ${done.length}</h2><div class="wall">${done.map(noteHTML).join('')}</div><p class="sub">Toque de novo para devolver ao mural.</p>` : ''}`;
 }
 
 /* =============== ideias =============== */
@@ -573,6 +584,7 @@ document.addEventListener('change', e => {
     upd();
   }
   else if (a === 'hlog') { const h = find(S.habits, id), t0 = today(); if (el.checked) h.log[t0] = 1; else delete h.log[t0]; upd(); }
+  else if (el.name === 'indef') { $('#f-goal').classList.toggle('hide', el.checked); }
   else if (el.id === 'hidedone') { S.hideDone = el.checked; upd(); }
 });
 
@@ -602,7 +614,7 @@ document.addEventListener('submit', e => {
   } else if (kind === 'habit') {
     const fd = new FormData(f);
     const type = fd.get('type');
-    const h = { id: uid(), name: fd.get('name').trim(), type, start: today(), goal: Math.max(1, +fd.get('goal') || 21), log: {} };
+    const h = { id: uid(), name: fd.get('name').trim(), type, start: today(), goal: fd.get('indef') ? 0 : Math.max(1, +fd.get('goal') || 21), log: {} };
     if (!h.name) return;
     if (type === 'every') { h.n = Math.max(2, +fd.get('n') || 2); }
     if (type === 'week') { h.days = fd.getAll('d').map(Number); if (!h.days.length) { askAlert('Escolha pelo menos um dia da semana.'); return; } }
