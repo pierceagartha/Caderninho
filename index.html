@@ -272,7 +272,10 @@ small.rw,.gr{display:block;font-family:'Patrick Hand',cursive;font-size:16px;lin
 .rrow .tx2{flex:1}
 .party{display:block;margin:0 auto 4px;width:70px;height:70px}
 .sec{margin-top:38px}
-.sec h2{font-size:30px;margin:0}
+.sec h2{font-size:30px;margin:0}.tog{cursor:pointer;user-select:none}
+.tog .car{display:inline-block;transition:transform .2s}
+.tog.open .car{transform:rotate(90deg)}
+
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -459,9 +462,7 @@ function viewTarefas() {
   const sec = (title, inner) => `<div class="sec"><h2>${title}</h2><span class="squig"></span>${inner}</div>`;
   let body = groups.filter(g => g[1].length).map(([n, a]) => sec(n, a.sort(cmp).map(t => taskHTML(t)).join(''))).join('');
   if (future.length) {
-    body += sec(`Mais pra frente · ${future.length}`, ui.showFuture
-      ? future.sort(byDate).map(t => taskHTML(t)).join('') + `<div class="row"><button class="ghost" data-act="showfuture">ocultar</button></div>`
-      : `<div class="row"><button data-act="showfuture">mostrar</button></div>`);
+    body += `<div class="sec"><h2 class="tog ${ui.showFuture ? 'open' : ''}" data-act="showfuture">Mais pra frente · ${future.length} <span class="car">›</span></h2><span class="squig"></span>${ui.showFuture ? future.sort(byDate).map(t => taskHTML(t)).join('') : ''}</div>`;
   }
   const doneList = rs.filter(t => t.done);
   if (doneList.length) body += sec('Concluídas', doneList.sort(cmp).map(t => taskHTML(t)).join(''));
@@ -787,6 +788,7 @@ document.addEventListener('click', async e => {
   if (!el) return;
   const a = el.dataset.act, id = el.dataset.id;
   if (a === 'noop') return;
+  if (/^(newprio|pickdate|dp\w+|pick|month|gotoday|prio|showfuture)$/.test(a)) document.activeElement && document.activeElement.blur(); // nunca abrir o teclado por esses toques
   if (a === 'tab') { ui.tab = el.dataset.k; ui.subFor = null; ui.draft = ''; render(); window.scrollTo(0, 0); }
   else if (a === 'sub') { ui.subFor = ui.subFor === id ? null : id; render('#subinput'); }
   else if (a === 'del') {
@@ -802,7 +804,7 @@ document.addEventListener('click', async e => {
     if (v && v.text.trim()) { t.text = v.text.trim(); if (!t.parent) t.reward = (v.reward || '').trim(); upd(); }
   }
   else if (a === 'prio') { const t = find(S.tasks, id); t.prio = P(t) % 3 + 1; upd(); }
-  else if (a === 'newprio') { ui.newPrio = ui.newPrio % 3 + 1; render('#newtask'); }
+  else if (a === 'newprio') { ui.newPrio = ui.newPrio % 3 + 1; render(); }
   else if (a === 'pickdate') {
     const v = id === 'new' ? ui.newDate : find(S.tasks, id).date;
     ui.dp = { target: id, value: v, month: (v || today()).slice(0, 7) }; render();
