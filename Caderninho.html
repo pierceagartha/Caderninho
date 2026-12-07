@@ -234,6 +234,34 @@ textarea::placeholder{color:var(--pencil);opacity:.8}
 .crow{display:flex;align-items:center;gap:10px;min-height:34px;font-size:21px}
 .cgrp{font-size:20px;color:var(--blue);margin-top:6px}
 .cind{margin-left:20px}
+.fchips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.fchip{font-size:18px;padding:0 12px;line-height:28px;border-width:1.5px;border-style:dashed}
+.fchip.on{background:var(--hl);border-style:solid}
+.ncard{margin:14px 0;padding:8px 12px 10px;border:2px solid var(--ink);border-radius:var(--wob2);background:rgba(255,255,255,.35);cursor:pointer}
+.ncard:active{background:rgba(247,226,122,.35)}
+.ncard .nh{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
+.ncard h3{font-size:28px;word-break:break-word}
+.ncard .nd{font-size:16px;color:var(--blue);white-space:nowrap}
+.ncard .nf{font-size:16px;color:var(--pencil)}
+.ncard .clamp{max-height:96px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.md{line-height:1.35;word-break:break-word}
+.md h1,.md h2,.md h3{margin:8px 0 2px;font-size:30px;transform:none;display:block}
+.md h2{font-size:28px}.md h3{font-size:25px}
+.md p{margin:4px 0}
+.md ul,.md ol{margin:4px 0;padding-left:30px}
+.md li::marker{font-family:'Caveat';font-weight:700;font-size:1.3em;color:var(--blue)}
+.md blockquote{margin:6px 0;padding:0 10px;border-left:3px solid var(--pencil);color:var(--pencil)}
+.md code{background:rgba(247,226,122,.55);padding:0 5px;border-radius:var(--wob)}
+.md pre{background:rgba(255,255,255,.5);border:1.5px dashed var(--pencil);padding:6px 10px;overflow:auto;margin:6px 0}
+.md pre code{background:none;padding:0}
+.md a{color:var(--blue)}
+.md hr{border:0;height:10px;margin:8px 0;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='10'><path d='M0 5 Q10 0 20 5 T40 5' fill='none' stroke='%232a2a3a' stroke-width='2' stroke-linecap='round'/></svg>") repeat-x}
+.dp.wide{width:min(560px,100%)}
+.dlgcard textarea.big{min-height:230px;line-height:1.35}
+.nview{min-height:230px;padding:4px 2px}
+.backup{margin-top:34px}
+.backup h2{font-size:28px;margin:0}
+#modal{z-index:40}
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -271,11 +299,11 @@ const stepper = (name, v, min, max) =>
 /* ---------- caixas de diálogo desenhadas (no lugar das nativas) ---------- */
 const dlgEl = document.getElementById('dlg');
 let dlgResolve = null;
-function openDlg(inner) {
+function openDlg(inner, cls = '') {
   return new Promise(res => {
     dlgResolve = v => { dlgResolve = null; dlgEl.className = ''; dlgEl.innerHTML = ''; res(v); };
     dlgEl.className = 'on';
-    dlgEl.innerHTML = `<div class="dp dlgcard">${inner}</div>`;
+    dlgEl.innerHTML = `<div class="dp dlgcard ${cls}">${inner}</div>`;
     const i = dlgEl.querySelector('input'); if (i) { i.focus(); i.select(); }
   });
 }
@@ -289,6 +317,7 @@ dlgEl.addEventListener('submit', e => {
   if (!dlgResolve) return;
   const f = e.target;
   if (f.dataset.goal !== undefined) dlgResolve(Object.fromEntries(new FormData(f)));
+  else if (f.dataset.note !== undefined) dlgResolve(Object.fromEntries(new FormData(f)));
   else if (f.dataset.catch !== undefined) dlgResolve(new FormData(f).getAll('c'));
   else dlgResolve(f.querySelector('input').value);
 });
@@ -355,12 +384,13 @@ async function openGoal(id) {
 const KEY = 'rotinas-desenhadas.v1';
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-S = Object.assign({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data', goalDetails: false }, S || {});
+const DEFAULTS = () => ({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data', goalDetails: false, notes: [], folders: [], notesSeeded: false });
+S = Object.assign(DEFAULTS(), S || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } };
 
-const ui = { tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
+const ui = { folder: 'all', tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
 
-const TABS = [['tarefas','Tarefas'],['habitos','Hábitos'],['metas','Metas'],['agenda','Calendário'],['ideias','Ideias']];
+const TABS = [['tarefas','Tarefas'],['habitos','Hábitos'],['metas','Metas'],['agenda','Calendário'],['notas','Notas']];
 
 /* =============== tarefas =============== */
 const kids = id => S.tasks.filter(t => t.parent === id);
@@ -594,41 +624,125 @@ function viewMetas() {
     ${done.length && ui.showDoneGoals ? `<div class="wall">${done.map(noteHTML).join('')}</div>` : ''}`;
 }
 
-/* =============== ideias =============== */
-function viewIdeias() {
+/* =============== notas =============== */
+function md(src) {
+  const inl = t => t
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+    .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const lines = esc(src || '').split('\n');
+  let out = '', list = null, para = [], code = null;
+  const flushP = () => { if (para.length) { out += `<p>${inl(para.join('<br>'))}</p>`; para = []; } };
+  const flushL = () => { if (list) { out += `</${list}>`; list = null; } };
+  for (const ln of lines) {
+    if (code !== null) { if (/^```/.test(ln)) { out += `<pre><code>${code.join('\n')}</code></pre>`; code = null; } else code.push(ln); continue; }
+    let m;
+    if (/^```/.test(ln)) { flushP(); flushL(); code = []; }
+    else if (!ln.trim()) { flushP(); flushL(); }
+    else if ((m = ln.match(/^(#{1,3})\s+(.*)/))) { flushP(); flushL(); out += `<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`; }
+    else if (/^\s*(-{3,}|\*{3,})\s*$/.test(ln)) { flushP(); flushL(); out += '<hr>'; }
+    else if ((m = ln.match(/^&gt;\s?(.*)/))) { flushP(); flushL(); out += `<blockquote>${inl(m[1])}</blockquote>`; }
+    else if ((m = ln.match(/^\s*[-*+]\s+(.*)/))) { flushP(); if (list !== 'ul') { flushL(); out += '<ul>'; list = 'ul'; } out += `<li>${inl(m[1].replace(/^\[ \]\s*/, '☐ ').replace(/^\[[xX]\]\s*/, '☑ '))}</li>`; }
+    else if ((m = ln.match(/^\s*\d+[.)]\s+(.*)/))) { flushP(); if (list !== 'ol') { flushL(); out += '<ol>'; list = 'ol'; } out += `<li>${inl(m[1])}</li>`; }
+    else { flushL(); para.push(ln); }
+  }
+  if (code !== null) out += `<pre><code>${code.join('\n')}</code></pre>`;
+  flushP(); flushL();
+  return out;
+}
+
+function ensureNotes() {
+  if (S.notesSeeded) return;
+  S.notesSeeded = true;
+  if (!S.folders.some(f => f.id === 'f_ideias')) S.folders.push({ id: 'f_ideias', name: 'Ideias' });
+  const d = today();
+  S.notes.push(
+    { id: uid(), title: 'Como se motivar', folder: 'f_ideias', date: d, body:
+      '1. Porquê que mexe com você\n2. Placar e recompensa visíveis, com vitórias pequenas diárias e um prêmio combinado no fim\n3. Custo de ficar parado\n4. Desafio um degrau acima do que você faz hoje\n5. Provas de que é possível' },
+    { id: uid(), title: 'Como atingir qualquer coisa', folder: 'f_ideias', date: d, body:
+      '1. Defina exatamente o que você quer\n2. Comece e termine\n3. Repita todo dia\n4. Busque feedback e corrija\n5. Não desista no meio' });
+  save();
+}
+
+function viewNotas() {
+  const fol = S.folders.find(f => f.id === ui.folder);
+  if (ui.folder !== 'all' && !fol) ui.folder = 'all';
+  const list = S.notes.filter(n => ui.folder === 'all' || n.folder === ui.folder)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const fname = id => { const f = S.folders.find(x => x.id === id); return f ? f.name : ''; };
   return `
-    <h1>Ideias</h1><span class="squig"></span>
-    <div class="card">
-      <h2 style="margin-top:6px"><span class="hl">Como se motivar</span></h2>
-      <ol>
-        <li>Porquê que mexe com você</li>
-        <li>Placar e recompensa visíveis, com vitórias pequenas diárias e um prêmio combinado no fim</li>
-        <li>Custo de ficar parado</li>
-        <li>Desafio um degrau acima do que você faz hoje</li>
-        <li>Provas de que é possível</li>
-      </ol>
+    <h1>Notas</h1><span class="squig"></span>
+    <div class="fchips">
+      <button class="fchip ${ui.folder === 'all' ? 'on' : ''}" data-act="fsel" data-id="all">todas</button>
+      ${S.folders.map(f => `<button class="fchip ${ui.folder === f.id ? 'on' : ''}" data-act="fsel" data-id="${f.id}">${esc(f.name)}</button>`).join('')}
+      <button class="fchip" data-act="fnew">+ pasta</button>
     </div>
-    <div class="card">
-      <h2><span class="hl">Como atingir qualquer coisa</span></h2>
-      <ol>
-        <li>Defina exatamente o que você quer</li>
-        <li>Comece e termine</li>
-        <li>Repita todo dia</li>
-        <li>Busque feedback e corrija</li>
-        <li>Não desista no meio</li>
-      </ol>
-    </div>
-    <footer>
-      <div>Seus dados ficam só neste aparelho. Guarde uma cópia:</div>
+    ${fol ? `<div class="row"><button class="ghost" data-act="fren" data-id="${fol.id}">renomear pasta</button><button class="ghost" data-act="fdel" data-id="${fol.id}">apagar pasta</button></div>` : ''}
+    <div class="row" style="margin-top:6px"><button class="primary" data-act="nnew">+ nova nota</button></div>
+    ${list.map(n => `<div class="ncard" data-act="nopen" data-id="${n.id}">
+        <div class="nh"><h3>${esc(n.title || 'Sem título')}</h3>${n.date ? `<span class="nd">${shortDate(n.date)}</span>` : ''}</div>
+        ${n.folder && fname(n.folder) ? `<div class="nf">pasta: ${esc(fname(n.folder))}</div>` : ''}
+        <div class="md clamp">${md(n.body)}</div>
+      </div>`).join('') || `<p class="empty">Nenhuma nota aqui ainda. Escreva a primeira ✎</p>`}
+    <div class="backup">
+      <h2>Backup</h2><span class="squig"></span>
+      <div class="sub">Seus dados ficam só neste aparelho. Guarde uma cópia:</div>
       <div class="bk">
         <button type="button" class="ghost" data-act="export">↓ exportar</button>
         <label class="ghost bt-sub">↑ importar<input type="file" accept="application/json,.json" hidden id="importfile"></label>
       </div>
-    </footer>`;
+    </div>`;
+}
+
+async function openNote(id) {
+  const n = id ? find(S.notes, id) : null;
+  let date = n ? n.date : today();
+  let folder = n ? n.folder : (ui.folder !== 'all' ? ui.folder : null);
+  const chips = () => `<button type="button" class="fchip ${!folder ? 'on' : ''}" data-pf="">sem pasta</button>` +
+    S.folders.map(f => `<button type="button" class="fchip ${folder === f.id ? 'on' : ''}" data-pf="${f.id}">${esc(f.name)}</button>`).join('');
+  const pr = openDlg(`<form data-note>
+    <input type="text" name="title" placeholder="título" value="${esc(n ? n.title : '')}" autocomplete="off" style="font-family:Caveat;font-weight:700;font-size:26px">
+    <div class="row"><span class="sub">data:</span><button type="button" class="chip" id="ndate"></button></div>
+    <div class="sub">pasta:</div><div class="fchips" id="nchips"></div>
+    <div class="fchips"><button type="button" class="fchip" data-m="edit">escrever</button><button type="button" class="fchip" data-m="view">ver</button><span class="sub" style="align-self:center">aceita markdown</span></div>
+    <textarea name="body" class="big" placeholder="# título&#10;- item&#10;**negrito**, *itálico*, [link](https://…)">${esc(n ? n.body : '')}</textarea>
+    <div class="md nview hide" id="nview"></div>
+    <div class="row sp">${n ? '<button type="button" data-v=\'"del"\'>apagar</button>' : '<span></span>'}<span class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></span></div>
+  </form>`, 'wide');
+  const f = dlgEl.querySelector('form'), ta = f.elements.body, view = f.querySelector('#nview');
+  const draw = () => {
+    f.querySelector('#ndate').textContent = date ? dlabel(date) : 'sem data';
+    f.querySelector('#nchips').innerHTML = chips();
+  };
+  const mode = m => {
+    if (m === 'view') view.innerHTML = md(ta.value) || '<span class="mut">(vazio)</span>';
+    ta.classList.toggle('hide', m === 'view'); view.classList.toggle('hide', m !== 'view');
+    f.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  };
+  draw(); mode(n && n.body ? 'view' : 'edit');
+  f.addEventListener('click', e => {
+    const pf = e.target.closest('[data-pf]'), m = e.target.closest('[data-m]');
+    if (pf) { folder = pf.dataset.pf || null; draw(); }
+    else if (m) mode(m.dataset.m);
+    else if (e.target.closest('#ndate')) {
+      ui.dp = { target: 'note', value: date, month: (date || today()).slice(0, 7), cb: v => { date = v; draw(); } };
+      renderModal();
+    }
+  });
+  const v = await pr;
+  if (!v) return;
+  if (v === 'del') { if (await askConfirm('Apagar esta nota?')) { S.notes = S.notes.filter(x => x.id !== id); upd(); } return; }
+  const title = (v.title || '').trim(), body = v.body || '';
+  if (!title && !body.trim()) return;
+  const data = { title: title || body.trim().split('\n')[0].replace(/^#+\s*/, '').slice(0, 60), body, date, folder };
+  if (n) Object.assign(n, data); else S.notes.push({ id: uid(), ...data });
+  upd();
 }
 
 /* =============== render =============== */
-const VIEWS = { tarefas: viewTarefas, agenda: viewAgenda, habitos: viewHabitos, metas: viewMetas, ideias: viewIdeias };
+const VIEWS = { tarefas: viewTarefas, agenda: viewAgenda, habitos: viewHabitos, metas: viewMetas, notas: viewNotas };
 function render(focusSel) {
   const y = window.scrollY;
   $('#app').innerHTML = VIEWS[ui.tab]();
@@ -668,7 +782,7 @@ document.addEventListener('click', async e => {
   else if (a === 'dpmonth') { const [y, m] = ui.dp.month.split('-').map(Number); ui.dp.month = ymd(new Date(y, m - 1 + Number(el.dataset.n), 1)).slice(0, 7); render(); }
   else if (a === 'dpday' || a === 'dptoday' || a === 'dpclear') {
     const v = a === 'dpday' ? el.dataset.d : a === 'dptoday' ? today() : null;
-    if (ui.dp.target === 'new') ui.newDate = v; else find(S.tasks, ui.dp.target).date = v;
+    if (ui.dp.cb) ui.dp.cb(v); else if (ui.dp.target === 'new') ui.newDate = v; else find(S.tasks, ui.dp.target).date = v;
     ui.dp = null; upd();
   }
   else if (a === 'dpclose') closeDp();
@@ -698,6 +812,23 @@ document.addEventListener('click', async e => {
     i.value = Math.min(max, Math.max(min, (parseInt(i.value, 10) || min) + Number(el.dataset.d)));
   }
   else if (a === 'export') exportData();
+  else if (a === 'nnew') openNote(null);
+  else if (a === 'nopen') openNote(id);
+  else if (a === 'fsel') { ui.folder = id; render(); }
+  else if (a === 'fnew') {
+    const v = await askText('Nova pasta', '');
+    if (v && v.trim()) { const f = { id: uid(), name: v.trim() }; S.folders.push(f); ui.folder = f.id; upd(); }
+  }
+  else if (a === 'fren') {
+    const f = find(S.folders, id), v = await askText('Renomear pasta', f.name);
+    if (v && v.trim()) { f.name = v.trim(); upd(); }
+  }
+  else if (a === 'fdel') {
+    if (await askConfirm('Apagar a pasta? As notas dela não serão apagadas, ficam sem pasta.')) {
+      S.folders = S.folders.filter(f => f.id !== id); S.notes.forEach(n => { if (n.folder === id) n.folder = null; });
+      ui.folder = 'all'; upd();
+    }
+  }
   else if (a === 'hsubadd') {
     const h = find(S.habits, id), v = await askText('Nova parte do dia', '');
     if (v && v.trim()) { (h.subs = h.subs || []).push({ id: uid(), text: v.trim() }); upd(); }
@@ -722,12 +853,12 @@ async function importData(file) {
   const n = d.tasks.length + d.habits.length + d.goals.length;
   if (!(await askConfirm(`Substituir tudo o que está aqui pelo backup (${n} itens)?`, 'importar'))) return;
   const old = S;
-  S = Object.assign({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data', goalDetails: false }, d);
+  S = Object.assign(DEFAULTS(), d); ensureNotes();
   if (!save()) { S = old; askAlert('Não coube na memória do aparelho.'); return; }
   render();
   askAlert('Backup importado!');
 }
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (dlgResolve) dlgResolve(null); else if (ui.dp) closeDp(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (ui.dp) closeDp(); else if (dlgResolve) dlgResolve(null); });
 document.addEventListener('input', e => { if (e.target.id === 'newtask') ui.draft = e.target.value; });
 
 document.addEventListener('change', e => {
@@ -817,6 +948,7 @@ async function checkNewDay() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewDay(); });
 
 /* =============== início =============== */
+ensureNotes();
 render();
 setTimeout(checkNewDay, 300);
 if ('serviceWorker' in navigator) {
