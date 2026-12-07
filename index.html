@@ -399,7 +399,7 @@ const DEFAULTS = () => ({ tasks: [], habits: [], goals: [], hideDone: false, sor
 S = Object.assign(DEFAULTS(), S || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } };
 
-const ui = { folder: 'all', tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
+const ui = { day: today(), folder: 'all', tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
 
 const TABS = [['tarefas','Tarefas'],['habitos','Hábitos'],['metas','Metas'],['agenda','Calendário'],['notas','Notas']];
 
@@ -1016,7 +1016,7 @@ async function openRewards() {
 /* =============== ontem: o que ficou sem marcar? =============== */
 async function checkNewDay() {
   const t0 = today();
-  if (ui.newDate < t0) { ui.newDate = t0; render(); }
+  if (ui.day !== t0) { ui.day = t0; if (ui.newDate < t0) ui.newDate = t0; render(); } // virou o dia com o app aberto
   if (S.lastAsk === t0 || dlgResolve) return;
   S.lastAsk = t0; save();
   const y = addDays(t0, -1);
