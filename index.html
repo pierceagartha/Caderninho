@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rotinas Desenhadas</title>
+<title>Caderninho</title>
 <meta name="theme-color" content="#f4ecd8">
 <meta name="description" content="Tarefas, hábitos e metas, desenhados no papel.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Rotinas">
+<meta name="apple-mobile-web-app-title" content="Caderninho">
 <style>
 @font-face{font-family:'Caveat';font-weight:500;src:url(fonts/caveat-500.ttf) format('truetype');font-display:swap}
 @font-face{font-family:'Caveat';font-weight:700;src:url(fonts/caveat-700.ttf) format('truetype');font-display:swap}
@@ -223,6 +223,10 @@ textarea::placeholder{color:var(--pencil);opacity:.8}
 .dlgcard textarea{font-size:19px}
 .dlgcard .row.sp{justify-content:space-between}
 
+.bk{display:flex;gap:10px;margin-top:4px}
+.bk .ghost,.bt-sub{font-size:18px;color:var(--pencil);cursor:pointer;padding:2px 10px;border:1.5px dashed var(--pencil);border-radius:var(--wob)}
+.bk .ghost{border:1.5px dashed var(--pencil)}
+.bk .ghost:hover,.bt-sub:hover,.bk .ghost:active,.bt-sub:active{color:var(--blue);border-color:var(--blue);background:none}
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -579,7 +583,13 @@ function viewIdeias() {
         <li>Não desista no meio</li>
       </ol>
     </div>
-    <footer>Seus dados ficam só neste aparelho, guardados no navegador.</footer>`;
+    <footer>
+      <div>Seus dados ficam só neste aparelho. Guarde uma cópia:</div>
+      <div class="bk">
+        <button type="button" class="ghost" data-act="export">↓ exportar</button>
+        <label class="ghost bt-sub">↑ importar<input type="file" accept="application/json,.json" hidden id="importfile"></label>
+      </div>
+    </footer>`;
 }
 
 /* =============== render =============== */
@@ -652,15 +662,37 @@ document.addEventListener('click', async e => {
     const i = el.parentNode.querySelector('input'), min = +i.dataset.min, max = +i.dataset.max;
     i.value = Math.min(max, Math.max(min, (parseInt(i.value, 10) || min) + Number(el.dataset.d)));
   }
+  else if (a === 'export') exportData();
   else if (a === 'gopen') openGoal(id);
   else if (a === 'gshowdone') { ui.showDoneGoals = !ui.showDoneGoals; render(); }
 });
 
+function exportData() {
+  const blob = new Blob([JSON.stringify({ app: 'caderninho', versao: 1, exportado: new Date().toISOString(), dados: S }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `caderninho-${today()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function importData(file) {
+  let d;
+  try { const j = JSON.parse(await file.text()); d = j && j.dados ? j.dados : j; } catch (e) { d = null; }
+  const ok = d && typeof d === 'object' && ['tasks', 'habits', 'goals'].every(k => Array.isArray(d[k]));
+  if (!ok) { askAlert('Esse arquivo não parece ser um backup do Caderninho.'); return; }
+  const n = d.tasks.length + d.habits.length + d.goals.length;
+  if (!(await askConfirm(`Substituir tudo o que está aqui pelo backup (${n} itens)?`, 'importar'))) return;
+  const old = S;
+  S = Object.assign({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data', goalDetails: false }, d);
+  if (!save()) { S = old; askAlert('Não coube na memória do aparelho.'); return; }
+  render();
+  askAlert('Backup importado!');
+}
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (dlgResolve) dlgResolve(null); else if (ui.dp) closeDp(); });
 document.addEventListener('input', e => { if (e.target.id === 'newtask') ui.draft = e.target.value; });
 
 document.addEventListener('change', e => {
   const el = e.target, a = el.dataset.act, id = el.dataset.id;
+  if (el.id === 'importfile') { const f = el.files[0]; el.value = ''; if (f) importData(f); return; }
   if (a === 'toggle') {
     const t = find(S.tasks, id); t.done = el.checked;
     if (!t.parent) kids(id).forEach(k => k.done = el.checked);
