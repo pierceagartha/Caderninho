@@ -462,7 +462,7 @@ function viewTarefas() {
   const sec = (title, inner) => `<div class="sec"><h2>${title}</h2><span class="squig"></span>${inner}</div>`;
   let body = groups.filter(g => g[1].length).map(([n, a]) => sec(n, a.sort(cmp).map(t => taskHTML(t)).join(''))).join('');
   if (future.length) {
-    body += `<div class="sec"><h2 class="tog ${ui.showFuture ? 'open' : ''}" data-act="showfuture">Mais pra frente · ${future.length} <span class="car">›</span></h2><span class="squig"></span>${ui.showFuture ? future.sort(byDate).map(t => taskHTML(t)).join('') : ''}</div>`;
+    body += `<div class="sec"><h2 class="tog ${ui.showFuture ? 'open' : ''}" data-act="showfuture">Mais pra frente · ${future.length} <span class="car">›</span></h2><span class="squig"></span>${ui.showFuture ? future.sort(cmp).map(t => taskHTML(t)).join('') : ''}</div>`;
   }
   const doneList = rs.filter(t => t.done);
   if (doneList.length) body += sec('Concluídas', doneList.sort(cmp).map(t => taskHTML(t)).join(''));
