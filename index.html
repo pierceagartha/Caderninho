@@ -271,6 +271,8 @@ small.rw,.gr{display:block;font-family:'Patrick Hand',cursive;font-size:16px;lin
 .rrow{display:flex;align-items:flex-start;gap:6px;min-height:32px;line-height:28px}
 .rrow .tx2{flex:1}
 .party{display:block;margin:0 auto 4px;width:70px;height:70px}
+.sec{margin-top:38px}
+.sec h2{font-size:30px;margin:0}
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -399,7 +401,7 @@ const DEFAULTS = () => ({ tasks: [], habits: [], goals: [], hideDone: false, sor
 S = Object.assign(DEFAULTS(), S || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } };
 
-const ui = { day: today(), folder: 'all', tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
+const ui = { day: today(), folder: 'all', tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showFuture: false, showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
 
 const TABS = [['tarefas','Tarefas'],['habitos','Hábitos'],['metas','Metas'],['agenda','Calendário'],['notas','Notas']];
 
@@ -446,15 +448,23 @@ function viewTarefas() {
   let rs = roots();
   if (S.hideDone) rs = rs.filter(t => !t.done);
   const open = rs.filter(t => !t.done);
+  const future = open.filter(t => t.date && t.date > t0);
+  const now = open.filter(t => !(t.date && t.date > t0)); // futuras ficam numa seção própria
   const groups = S.sort === 'prio'
-    ? [['Prioridade alta', open.filter(t => P(t) === 3)], ['Prioridade média', open.filter(t => P(t) === 2)],
-       ['Prioridade baixa', open.filter(t => P(t) === 1)], ['Concluídas', rs.filter(t => t.done)]]
-    : [['Atrasadas', open.filter(t => t.date && t.date < t0)], ['Hoje', open.filter(t => t.date === t0)],
-       ['Sem data', open.filter(t => !t.date)], ['Mais pra frente', open.filter(t => t.date && t.date > t0)],
-       ['Concluídas', rs.filter(t => t.done)]];
+    ? [['Prioridade alta', now.filter(t => P(t) === 3)], ['Prioridade média', now.filter(t => P(t) === 2)],
+       ['Prioridade baixa', now.filter(t => P(t) === 1)]]
+    : [['Atrasadas', now.filter(t => t.date && t.date < t0)], ['Hoje', now.filter(t => t.date === t0)],
+       ['Sem data', now.filter(t => !t.date)]];
   const cmp = S.sort === 'prio' ? byPrio : byDate;
-  const body = groups.filter(g => g[1].length).map(([n, a]) =>
-    `<h3>${n}</h3>${a.sort(cmp).map(t => taskHTML(t)).join('')}`).join('');
+  const sec = (title, inner) => `<div class="sec"><h2>${title}</h2><span class="squig"></span>${inner}</div>`;
+  let body = groups.filter(g => g[1].length).map(([n, a]) => sec(n, a.sort(cmp).map(t => taskHTML(t)).join(''))).join('');
+  if (future.length) {
+    body += sec(`Mais pra frente · ${future.length}`, ui.showFuture
+      ? future.sort(byDate).map(t => taskHTML(t)).join('') + `<div class="row"><button class="ghost" data-act="showfuture">ocultar</button></div>`
+      : `<div class="row"><button data-act="showfuture">mostrar</button></div>`);
+  }
+  const doneList = rs.filter(t => t.done);
+  if (doneList.length) body += sec('Concluídas', doneList.sort(cmp).map(t => taskHTML(t)).join(''));
   return `
     <h1>Tarefas</h1><span class="squig"></span>
     ${motivation() ? `<div class="bilhete">${esc(motivation())}</div>` : ''}
@@ -831,6 +841,7 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'export') exportData();
   else if (a === 'rewards') openRewards();
+  else if (a === 'showfuture') { ui.showFuture = !ui.showFuture; render(); }
   else if (a === 'nnew') openNote(null);
   else if (a === 'nopen') openNote(id);
   else if (a === 'fsel') { ui.folder = id; render(); }
