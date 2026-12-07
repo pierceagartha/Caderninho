@@ -299,12 +299,12 @@ const stepper = (name, v, min, max) =>
 /* ---------- caixas de diálogo desenhadas (no lugar das nativas) ---------- */
 const dlgEl = document.getElementById('dlg');
 let dlgResolve = null;
-function openDlg(inner, cls = '') {
+function openDlg(inner, cls = '', focus = true) {
   return new Promise(res => {
     dlgResolve = v => { dlgResolve = null; dlgEl.className = ''; dlgEl.innerHTML = ''; res(v); };
     dlgEl.className = 'on';
     dlgEl.innerHTML = `<div class="dp dlgcard ${cls}">${inner}</div>`;
-    const i = dlgEl.querySelector('input'); if (i) { i.focus(); i.select(); }
+    const i = dlgEl.querySelector('input'); if (i && focus) { i.focus(); i.select(); }
   });
 }
 dlgEl.addEventListener('click', e => {
@@ -710,7 +710,7 @@ async function openNote(id) {
     <textarea name="body" class="big" placeholder="# título&#10;- item&#10;**negrito**, *itálico*, [link](https://…)">${esc(n ? n.body : '')}</textarea>
     <div class="md nview hide" id="nview"></div>
     <div class="row sp">${n ? '<button type="button" data-v=\'"del"\'>apagar</button>' : '<span></span>'}<span class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></span></div>
-  </form>`, 'wide');
+  </form>`, 'wide', !n); // nota existente abre sem teclado
   const f = dlgEl.querySelector('form'), ta = f.elements.body, view = f.querySelector('#nview');
   const draw = () => {
     f.querySelector('#ndate').textContent = date ? dlabel(date) : 'sem data';
