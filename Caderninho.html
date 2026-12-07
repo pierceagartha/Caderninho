@@ -706,7 +706,7 @@ async function openNote(id) {
     <input type="text" name="title" placeholder="título" value="${esc(n ? n.title : '')}" autocomplete="off" style="font-family:Caveat;font-weight:700;font-size:26px">
     <div class="row"><span class="sub">data:</span><button type="button" class="chip" id="ndate"></button></div>
     <div class="sub">pasta:</div><div class="fchips" id="nchips"></div>
-    <div class="fchips"><button type="button" class="fchip" data-m="edit">escrever</button><button type="button" class="fchip" data-m="view">ver</button><span class="sub" style="align-self:center">aceita markdown</span></div>
+    <div class="fchips"><button type="button" class="fchip" data-m="edit">escrever</button><button type="button" class="fchip" data-m="view">ver</button></div>
     <textarea name="body" class="big" placeholder="# título&#10;- item&#10;**negrito**, *itálico*, [link](https://…)">${esc(n ? n.body : '')}</textarea>
     <div class="md nview hide" id="nview"></div>
     <div class="row sp">${n ? '<button type="button" data-v=\'"del"\'>apagar</button>' : '<span></span>'}<span class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></span></div>
