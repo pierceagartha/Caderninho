@@ -225,6 +225,15 @@ textarea::placeholder{color:var(--pencil);opacity:.8}
 .bk .ghost,.bt-sub{font-size:18px;color:var(--pencil);cursor:pointer;padding:2px 10px;border:1.5px dashed var(--pencil);border-radius:var(--wob)}
 .bk .ghost{border:1.5px dashed var(--pencil)}
 .bk .ghost:hover,.bt-sub:hover,.bk .ghost:active,.bt-sub:active{color:var(--blue);border-color:var(--blue);background:none}
+.hsubs{margin:6px 0 0 38px;border-left:2px dashed var(--pencil);padding-left:10px}
+.hsubs.nosubs{border-left-color:transparent}
+.hsub{display:flex;align-items:center;gap:8px;min-height:32px;font-size:20px}
+.hsub .tx2{flex:1}
+.hsub.dn .tx2{color:var(--pencil);text-decoration:line-through;text-decoration-color:var(--blue);text-decoration-thickness:2px}
+.hsubs .addsub{font-size:17px;padding:0 4px;margin-left:-4px}
+.crow{display:flex;align-items:center;gap:10px;min-height:34px;font-size:21px}
+.cgrp{font-size:20px;color:var(--blue);margin-top:6px}
+.cind{margin-left:20px}
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -280,6 +289,7 @@ dlgEl.addEventListener('submit', e => {
   if (!dlgResolve) return;
   const f = e.target;
   if (f.dataset.goal !== undefined) dlgResolve(Object.fromEntries(new FormData(f)));
+  else if (f.dataset.catch !== undefined) dlgResolve(new FormData(f).getAll('c'));
   else dlgResolve(f.querySelector('input').value);
 });
 const jv = v => esc(JSON.stringify(v));
@@ -489,6 +499,28 @@ function nextDue(h) {
   for (let i = 1; i < 400; i++) { const s = addDays(today(), i); if (dueOn(h, s)) return s; }
   return null;
 }
+const subsOf = h => h.subs || [];
+function dayState(h, d) {
+  const v = h.log[d];
+  if (!v) return {};
+  return v === 1 ? Object.fromEntries(subsOf(h).map(x => [x.id, 1])) : v;
+}
+function isDone(h, d) {
+  const v = h.log[d];
+  if (!v) return false;
+  if (v === 1) return true;
+  const ss = subsOf(h);
+  return ss.length ? ss.every(x => v[x.id]) : true;
+}
+function setDay(h, d, on) { // marca/desmarca o dia inteiro
+  if (!on) delete h.log[d];
+  else h.log[d] = subsOf(h).length ? Object.fromEntries(subsOf(h).map(x => [x.id, 1])) : 1;
+}
+function setSub(h, d, sid, on) {
+  const o = { ...dayState(h, d) };
+  if (on) o[sid] = 1; else delete o[sid];
+  if (Object.keys(o).length) h.log[d] = o; else delete h.log[d];
+}
 function dueCount(h) {
   let n = 0; const t0 = today();
   for (let s = h.start; s <= t0; s = addDays(s, 1)) if (dueOn(h, s)) n++;
@@ -497,7 +529,7 @@ function dueCount(h) {
 function viewHabitos() {
   const t0 = today();
   const cards = S.habits.map(h => {
-    const done = Object.keys(h.log).length;
+    const done = Object.keys(h.log).filter(d => isDone(h, d)).length;
     const open = !h.goal; // meta indefinida: compara com os dias já passados
     const total = open ? Math.max(dueCount(h), done) : h.goal;
     const pct = total ? Math.min(100, Math.round(done / total * 100)) : 0;
@@ -506,9 +538,13 @@ function viewHabitos() {
     const segs = Math.max(1, Math.min(total, 30));
     return `<div class="habit ${due ? '' : 'off'}">
       <div class="top">
-        ${due ? ck(!!h.log[t0], `data-act="hlog" data-id="${h.id}"`) : `<span class="ck"></span>`}
+        ${due ? ck(isDone(h, t0), `data-act="hlog" data-id="${h.id}"`) : `<span class="ck"></span>`}
         <div class="nm"><h3>${esc(h.name)}</h3><div class="sub">${describe(h)}${due ? '' : ` · próximo: ${nx ? shortDate(nx) : '—'}`}</div></div>
         <button class="ghost" data-act="hdel" data-id="${h.id}" title="apagar">✕</button>
+      </div>
+      <div class="hsubs ${subsOf(h).length ? '' : 'nosubs'}">
+        ${subsOf(h).map(x => { const on = !!dayState(h, t0)[x.id]; return `<div class="hsub ${due && on ? 'dn' : ''}">${due ? ck(on, `data-act="hsub" data-id="${h.id}" data-s="${x.id}"`, 'sm') : '<span class="ck sm"></span>'}<span class="tx2">${esc(x.text)}</span><button class="ghost" data-act="hsubdel" data-id="${h.id}" data-s="${x.id}" title="remover parte">✕</button></div>`; }).join('')}
+        <button class="ghost addsub" data-act="hsubadd" data-id="${h.id}">+ parte do dia</button>
       </div>
       <div class="bar"><div class="fill ${pct >= 100 ? 'full' : ''}" style="width:${pct}%"></div><div class="ticks">${'<i></i>'.repeat(segs)}</div></div>
       <div class="pct"><span>${done} de ${total} dias${open ? ' · sem prazo' : ''}</span><span>${!open && pct >= 100 ? 'meta cumprida!' : pct + '%'}</span></div>
@@ -524,6 +560,7 @@ function viewHabitos() {
         <input type="hidden" name="type" value="daily"><button type="button" class="selbtn" id="typebtn" data-act="choosetype">todo dia</button></div>
       <div class="fld hide" id="f-every"><span>a cada quantos dias?</span>${stepper('n', 2, 2, 365)}</div>
       <div class="wd hide" id="f-week">${DIAS3.map((d, i) => `<label><input type="checkbox" name="d" value="${i}" ${[1,3,5].includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>
+      <label><span>partes do dia (opcional, uma por linha)</span><textarea name="subs" rows="2" placeholder="de manhã&#10;de noite"></textarea></label>
       <div class="fld" id="f-goal"><span>meta: quantos dias para encher a barra?</span>${stepper('goal', 21, 1, 365)}</div>
       <label class="opt" style="margin:0"><span class="ck sm"><input type="checkbox" name="indef"><i></i>${CHECK_SVG}</span> sem prazo (indefinido): conta os dias que passarem</label>
       <div class="row"><button class="primary">desenhar hábito</button><button type="button" data-act="hcancel">cancelar</button></div>
@@ -661,6 +698,11 @@ document.addEventListener('click', async e => {
     i.value = Math.min(max, Math.max(min, (parseInt(i.value, 10) || min) + Number(el.dataset.d)));
   }
   else if (a === 'export') exportData();
+  else if (a === 'hsubadd') {
+    const h = find(S.habits, id), v = await askText('Nova parte do dia', '');
+    if (v && v.trim()) { (h.subs = h.subs || []).push({ id: uid(), text: v.trim() }); upd(); }
+  }
+  else if (a === 'hsubdel') { const h = find(S.habits, id); h.subs = subsOf(h).filter(x => x.id !== el.dataset.s); upd(); }
   else if (a === 'gopen') openGoal(id);
   else if (a === 'gshowdone') { ui.showDoneGoals = !ui.showDoneGoals; render(); }
 });
@@ -697,7 +739,8 @@ document.addEventListener('change', e => {
     else if (el.checked === false) { const p = find(S.tasks, t.parent); if (p) p.done = false; }
     upd();
   }
-  else if (a === 'hlog') { const h = find(S.habits, id), t0 = today(); if (el.checked) h.log[t0] = 1; else delete h.log[t0]; upd(); }
+  else if (a === 'hlog') { setDay(find(S.habits, id), today(), el.checked); upd(); }
+  else if (a === 'hsub') { setSub(find(S.habits, id), today(), el.dataset.s, el.checked); upd(); }
   else if (el.name === 'indef') { $('#f-goal').classList.toggle('hide', el.checked); }
   else if (a === 'gcheck') { const g = find(S.goals, id); g.done = el.checked; upd(); }
   else if (el.id === 'gdetails') { S.goalDetails = el.checked; upd(); }
@@ -730,7 +773,7 @@ document.addEventListener('submit', e => {
   } else if (kind === 'habit') {
     const fd = new FormData(f);
     const type = fd.get('type');
-    const h = { id: uid(), name: fd.get('name').trim(), type, start: today(), goal: fd.get('indef') ? 0 : Math.max(1, +fd.get('goal') || 21), log: {} };
+    const h = { id: uid(), name: fd.get('name').trim(), type, start: today(), goal: fd.get('indef') ? 0 : Math.max(1, +fd.get('goal') || 21), log: {}, subs: (fd.get('subs') || '').split('\n').map(x => x.trim()).filter(Boolean).map(text => ({ id: uid(), text })) };
     if (!h.name) return;
     if (type === 'every') { h.n = Math.max(2, +fd.get('n') || 2); }
     if (type === 'week') { h.days = fd.getAll('d').map(Number); if (!h.days.length) { askAlert('Escolha pelo menos um dia da semana.'); return; } }
@@ -738,8 +781,44 @@ document.addEventListener('submit', e => {
   }
 });
 
+/* =============== ontem: o que ficou sem marcar? =============== */
+async function checkNewDay() {
+  const t0 = today();
+  if (ui.newDate < t0) { ui.newDate = t0; render(); }
+  if (S.lastAsk === t0 || dlgResolve) return;
+  S.lastAsk = t0; save();
+  const y = addDays(t0, -1);
+  const row = (k, t, ind) => `<div class="crow ${ind ? 'cind' : ''}">${ck(false, `name="c" value="${k}"`, 'sm')}<span>${esc(t)}</span></div>`;
+  let hab = '';
+  S.habits.forEach(h => {
+    if (!dueOn(h, y) || isDone(h, y)) return;
+    const ss = subsOf(h);
+    if (!ss.length) hab += row('h:' + h.id, h.name);
+    else { const st = dayState(h, y); hab += `<div class="cgrp">${esc(h.name)}</div>` + ss.filter(x => !st[x.id]).map(x => row(`s:${h.id}:${x.id}`, x.text, true)).join(''); }
+  });
+  const tk = roots().filter(t => t.date === y && !t.done).map(t => row('t:' + t.id, t.text)).join('');
+  if (!hab && !tk) return;
+  const v = await openDlg(`<form data-catch>
+    <h3>Bom dia!</h3>
+    <p>Ontem (${shortDate(y)}) ficou algo sem marcar? Marque o que você fez.</p>
+    ${hab ? `<h3 style="font-size:24px">Hábitos</h3>${hab}` : ''}
+    ${tk ? `<h3 style="font-size:24px">Tarefas</h3>${tk}` : ''}
+    <div class="row"><button type="button" data-v="null">pular</button><button class="primary">salvar</button></div>
+  </form>`);
+  if (!v || !v.length) return;
+  v.forEach(k => {
+    const [kind, a, b] = k.split(':');
+    if (kind === 'h') setDay(find(S.habits, a), y, true);
+    else if (kind === 's') setSub(find(S.habits, a), y, b, true);
+    else if (kind === 't') { const t = find(S.tasks, a); t.done = true; kids(a).forEach(c => c.done = true); }
+  });
+  upd();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewDay(); });
+
 /* =============== início =============== */
 render();
+setTimeout(checkNewDay, 300);
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => Promise.reject().catch(() => {}));
 }
