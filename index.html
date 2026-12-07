@@ -276,6 +276,21 @@ small.rw,.gr{display:block;font-family:'Patrick Hand',cursive;font-size:16px;lin
 .tog .car{display:inline-block;transition:transform .2s}
 .tog.open .car{transform:rotate(90deg)}
 
+/* tarefas: texto ocupa a largura toda; data/ações vão numa linha abaixo */
+.task{gap:10px;padding:0}
+.task .tbody{flex:1;min-width:0}
+.task .tx{display:block;flex:none;line-height:30px;padding-top:1px;overflow-wrap:break-word;word-break:normal;hyphens:auto}
+.task .tools{display:flex;gap:6px;align-items:center;height:auto;margin:2px 0 0}
+.task .tools .addsub{font-size:17px;padding:0 6px}
+.task .tools .del{margin-left:auto}
+.task .pr{height:32px;line-height:32px}
+.task.issub .tbody{display:flex;align-items:flex-start;gap:6px}
+.task.issub .tx{flex:1}
+.task.issub .tools{margin:0;height:32px}
+.tw{padding:7px 0 8px;border-bottom:1.5px dashed rgba(122,122,133,.4)}
+.subs .tw{padding:3px 0;border-bottom:0}
+.subs{margin-bottom:2px}
+
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -427,15 +442,17 @@ function taskHTML(t) {
   const subs = kids(t.id).filter(k => !(S.hideDone && k.done));
   const late = t.date && !t.done && t.date < today();
   return `<div class="tw">
-    <div class="task ${t.done ? 'done' : ''}" data-id="${t.id}">
+    <div class="task ${t.done ? 'done' : ''} ${t.parent ? 'issub' : ''}" data-id="${t.id}">
       ${ck(t.done, `data-act="toggle" data-id="${t.id}"`)}
       ${!t.parent ? `<button class="pr p${P(t)}" title="prioridade ${PN[P(t)]} (toque para mudar)" data-act="prio" data-id="${t.id}">${'!'.repeat(P(t))}</button>` : ''}
-      <span class="tx" data-act="edit" data-id="${t.id}">${esc(t.text)}${t.reward && !t.parent ? `<small class="rw">prêmio: ${esc(t.reward)}</small>` : ''}</span>
-      <span class="tools">
-        ${!t.parent ? `<button class="chip ${late ? 'late' : ''}" data-act="pickdate" data-id="${t.id}">${dlabel(t.date)}</button>` : ''}
-        ${!t.parent ? `<button class="ghost" title="subtarefa" data-act="sub" data-id="${t.id}">+</button>` : ''}
-        <button class="ghost" title="apagar" data-act="del" data-id="${t.id}">✕</button>
-      </span>
+      <div class="tbody">
+        <span class="tx" data-act="edit" data-id="${t.id}">${esc(t.text)}${t.reward && !t.parent ? `<small class="rw">prêmio: ${esc(t.reward)}</small>` : ''}</span>
+        <span class="tools">
+          ${!t.parent ? `<button class="chip ${late ? 'late' : ''}" data-act="pickdate" data-id="${t.id}">${dlabel(t.date)}</button>` : ''}
+          ${!t.parent ? `<button class="ghost addsub" title="subtarefa" data-act="sub" data-id="${t.id}">+ subtarefa</button>` : ''}
+          <button class="ghost del" title="apagar" data-act="del" data-id="${t.id}">✕</button>
+        </span>
+      </div>
     </div>
     ${(subs.length || ui.subFor === t.id) ? `<div class="subs">
       ${subs.map(k => taskHTML(k)).join('')}
