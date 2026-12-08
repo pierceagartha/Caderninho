@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#f4ecd8">
 <meta name="description" content="Tarefas, hábitos e metas, desenhados no papel.">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Caderninho">
@@ -317,6 +318,15 @@ nav button{position:relative}
 .letterpaper .lbody li::marker{color:var(--red)}
 .letterpaper .lbody blockquote{border-color:#25407a;color:#25407a}
 .lsig{font-family:'Caveat',cursive;font-weight:700;font-size:30px;color:#25407a;text-align:right;transform:rotate(-2deg);margin:6px 8px 0 0}
+.gbar{position:relative;height:14px;border:2px solid var(--ink);border-radius:var(--wob);overflow:hidden;margin:8px 0 2px;background:rgba(255,255,255,.5)}
+.gbar .fill{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(-55deg,var(--blue) 0 3px,transparent 3px 7px);opacity:.8}
+.note .gl{font-family:'Patrick Hand',cursive;font-size:16px;line-height:20px;color:var(--ink);margin-top:2px}
+.note .plus{font-size:16px;padding:0 8px;margin-left:4px;border:1.5px dashed var(--blue);color:var(--blue)}
+.trail{width:100%;height:auto;display:block;margin:6px 0 0}
+.gi{margin-top:8px;font-size:20px;line-height:1.25;word-break:break-word}
+.gi b{display:block;font-weight:400;font-size:16px;color:var(--blue)}
+.whint{margin:2px 0 6px;font-size:20px;line-height:1.3}
+.wwhy{margin-top:8px;font-size:15px;line-height:1.25;color:var(--blue);opacity:.9}
 
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -355,9 +365,10 @@ const stepper = (name, v, min, max) =>
 /* ---------- caixas de diálogo desenhadas (no lugar das nativas) ---------- */
 const dlgEl = document.getElementById('dlg');
 let dlgResolve = null;
+let dlgLock = false;
 function openDlg(inner, cls = '', focus = true) {
   return new Promise(res => {
-    dlgResolve = v => { dlgResolve = null; dlgEl.className = ''; dlgEl.innerHTML = ''; res(v); };
+    dlgResolve = v => { dlgResolve = null; dlgLock = false; dlgEl.className = ''; dlgEl.innerHTML = ''; res(v); };
     dlgEl.className = 'on';
     dlgEl.innerHTML = `<div class="dp dlgcard ${cls}">${inner}</div>`;
     const i = dlgEl.querySelector('input'); if (i && focus) { i.focus(); i.select(); }
@@ -365,7 +376,7 @@ function openDlg(inner, cls = '', focus = true) {
 }
 dlgEl.addEventListener('click', e => {
   if (!dlgResolve) return;
-  if (e.target === dlgEl) return dlgResolve(null);
+  if (e.target === dlgEl) { if (!dlgLock) dlgResolve(null); return; }
   const b = e.target.closest('[data-v]');
   if (b) dlgResolve(JSON.parse(b.dataset.v));
 });
@@ -442,42 +453,6 @@ async function openHabit(id) {
   if (type === 'week') h.days = v.days.map(Number);
   h.goal = v.nodl ? 0 : Math.max(1, parseInt(v.goal, 10) || 21);
   upd();
-}
-
-async function openGoal(id) {
-  const g = S.goals.find(x => x.id === id);
-  let photo = g.photo || null;
-  const area = () => `${photo ? `<img class="gimg" src="${photo}" alt="">` : ''}
-    <div class="row"><label class="bt">${photo ? 'trocar foto' : 'anexar foto'}<input type="file" accept="image/*" hidden></label>${photo ? '<button type="button" id="gprem">tirar foto</button>' : ''}</div>`;
-  const pr = openDlg(`<form data-goal>
-    <h3>Minha meta</h3>
-    <div id="gphoto">${area()}</div>
-    <div class="fld"><span>a meta</span><input type="text" name="text" value="${esc(g.text)}" autocomplete="off"></div>
-    <div class="fld"><span>Porquê que mexe com você</span><textarea name="why" rows="2">${esc(g.why || '')}</textarea></div>
-    <div class="fld"><span>Custo de ficar parado</span><textarea name="cost" rows="2">${esc(g.cost || '')}</textarea></div>
-    <div class="fld"><span>Provas de que é possível</span><textarea name="proof" rows="2">${esc(g.proof || '')}</textarea></div>
-    <div class="fld"><span>Recompensa ao atingir</span><input type="text" name="reward" value="${esc(g.reward || '')}" placeholder="ex.: uma viagem, um jantar especial" autocomplete="off"></div>
-    <div class="row sp"><button type="button" data-v='"del"'>apagar</button><button type="button" data-v='"toggle"'>${g.done ? 'reabrir' : 'conquistada!'}</button></div>
-    <div class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></div>
-  </form>`);
-  const wire = () => {
-    const box = dlgEl.querySelector('#gphoto'); if (!box) return;
-    box.querySelector('input[type=file]').onchange = async ev => {
-      const f = ev.target.files[0]; if (!f) return;
-      try { photo = await readPhoto(f); } catch (e) { askAlert('Não consegui abrir essa foto.'); return; }
-      box.innerHTML = area(); wire();
-    };
-    const rm = box.querySelector('#gprem'); if (rm) rm.onclick = () => { photo = null; box.innerHTML = area(); wire(); };
-  };
-  wire();
-  const v = await pr;
-  if (!v) return;
-  if (v === 'del') { if (await askConfirm('Apagar esta meta?')) { S.goals = S.goals.filter(x => x.id !== id); upd(); } return; }
-  const old = { ...g };
-  if (v === 'toggle') { g.done = !g.done; upd(); if (g.done && g.reward) celebrate([`Meta conquistada! Sua recompensa: ${g.reward}`]); return; }
-  Object.assign(g, { text: (v.text || '').trim() || g.text, why: v.why.trim(), cost: v.cost.trim(), proof: v.proof.trim(), reward: (v.reward || '').trim(), photo });
-  if (!save()) { Object.assign(g, old); askAlert('Não coube na memória do aparelho. Tente uma foto menor ou apague outras fotos.'); return; }
-  render();
 }
 
 /* =============== estado =============== */
@@ -722,32 +697,301 @@ function viewHabitos() {
 }
 
 /* =============== metas =============== */
+/* ---------- metas: progresso, ficha, edição e passo a passo ---------- */
+const GTYPES = { simple: 'simples', counter: 'contador', steps: 'etapas', habit: 'ligada a hábito' };
+function habitDays(g) {
+  const h = S.habits.find(x => x.id === g.habitId);
+  if (!h) return null;
+  return Object.keys(h.log).filter(d => d >= (g.created || '0') && isDone(h, d)).length;
+}
+function goalProgress(g) {
+  const t = g.type || 'simple';
+  if (t === 'counter') { const tg = Math.max(1, g.target || 1), c = g.count || 0; return { p: Math.min(1, c / tg), label: `${c} de ${tg}${g.unit ? ' ' + g.unit : ''}` }; }
+  if (t === 'steps') { const a = g.steps || [], d = a.filter(x => x.done).length; return { p: a.length ? d / a.length : 0, label: `${d} de ${a.length} ${plural(a.length, 'etapa', 'etapas')}` }; }
+  if (t === 'habit') {
+    const h = S.habits.find(x => x.id === g.habitId), n = habitDays(g);
+    if (n === null) return { p: 0, label: 'hábito ligado não encontrado' };
+    const tg = Math.max(1, g.target || 30);
+    return { p: Math.min(1, n / tg), label: `${n} de ${tg} dias de "${h.name}"` };
+  }
+  return { p: g.done ? 1 : 0, label: '' };
+}
+function deadlineLabel(g) {
+  if (!g.deadline) return '';
+  const n = diffDays(g.deadline, today());
+  return n > 1 ? `faltam ${n} dias` : n === 1 ? 'falta 1 dia' : n === 0 ? 'o grande dia é hoje' : 'o prazo passou, dá para renovar';
+}
+// Metas com progresso viram "conquistadas" sozinhas ao chegar em 100%.
+function syncGoals() {
+  const lines = [];
+  S.goals.forEach(g => {
+    const p = goalProgress(g).p;
+    if (!g.done && g.type && g.type !== 'simple' && (g.lastP || 0) < 1 && p >= 1) {
+      g.done = true; g.doneAt = today();
+      lines.push(g.reward ? `Meta conquistada: ${g.text}! Sua recompensa: ${g.reward}` : `Meta conquistada: ${g.text}!`);
+    }
+    g.lastP = p;
+  });
+  return lines;
+}
+// Trilha desenhada: pontilhada até a bandeirinha, azul por onde você já passou.
+function trail(p, w = 300, h = 70) {
+  const pt = t => [12 + (w - 36) * t, h - 14 - (h - 36) * t + 9 * Math.sin(t * Math.PI * 3)];
+  let all = '', done = '';
+  for (let i = 0; i <= 40; i++) {
+    const [x, y] = pt(i / 40);
+    all += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    if (i / 40 <= p) done += `${done ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  const [mx, my] = pt(p), [fx, fy] = pt(1);
+  if (p > 0) done += `L${mx.toFixed(1)} ${my.toFixed(1)}`;
+  return `<svg class="trail" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <path d="${all}" fill="none" stroke="#7a7a85" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+    ${done ? `<path d="${done}" fill="none" stroke="#3b5b92" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+    <g transform="translate(${fx.toFixed(1)} ${fy.toFixed(1)})"><path d="M0 0V-30" stroke="#2a2a3a" stroke-width="3" stroke-linecap="round"/><path d="M1.5 -30L21 -23L1.5 -16Z" fill="#c0453a" stroke="#2a2a3a" stroke-width="2" stroke-linejoin="round"/></g>
+    <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="8" fill="#f7e27a" stroke="#2a2a3a" stroke-width="3"/>
+  </svg>`;
+}
+
 function noteHTML(g) {
-  const r = (hash(g.id) % 7) - 3;
-  const det = S.goalDetails ? [['Porquê que mexe comigo', g.why], ['Custo de ficar parado', g.cost], ['Provas de que é possível', g.proof]].filter(x => x[1]) : [];
+  const r = (hash(g.id) % 7) - 3, pr = goalProgress(g), typed = g.type && g.type !== 'simple', dl = g.done ? '' : deadlineLabel(g);
   return `<div class="note hasck ${g.done ? 'done' : ''}" style="transform:rotate(${r}deg)" data-act="gopen" data-id="${g.id}">
     <span class="ckn">${ck(g.done, `data-act="gcheck" data-id="${g.id}"`, 'sm')}</span>
     <button class="ghost x" data-act="gdel" data-id="${g.id}" title="apagar">✕</button>
     ${g.photo ? `<img class="gimg" src="${g.photo}" alt="">` : ''}
     <span class="t">${esc(g.text)}</span>
-    ${g.reward ? `<div class="gr">prêmio: ${esc(g.reward)}</div>` : ''}
-    ${det.length ? `<div class="gd">${det.map(([k, v]) => `<b>${k}</b>${esc(v)}`).join('')}</div>` : ''}
+    ${typed ? `<div class="gbar"><div class="fill" style="width:${Math.round(pr.p * 100)}%"></div></div><div class="gl">${esc(pr.label)}${g.type === 'counter' && !g.done ? ' <button class="ghost plus" data-act="gplus" data-id="' + g.id + '">+1</button>' : ''}</div>` : ''}
+    ${dl ? `<div class="gl">${dl}</div>` : ''}
     ${g.done ? '<span class="stamp">conquistada</span>' : ''}</div>`;
 }
 function viewMetas() {
   const pend = S.goals.filter(g => !g.done), done = S.goals.filter(g => g.done);
   return `
     <h1>Metas</h1><span class="squig"></span>
-    <form class="row addrow" data-form="goal">
-      <input type="text" class="grow" id="newgoal" placeholder="escreva uma meta…" autocomplete="off">
-      <button class="primary">fixar</button>
-    </form>
-    <label class="opt"><span class="ck sm"><input type="checkbox" id="gdetails" ${S.goalDetails ? 'checked' : ''}><i></i>${CHECK_SVG}</span> mostrar detalhes nas folhinhas</label>
-    ${pend.length ? `<div class="wall">${pend.map(noteHTML).join('')}</div><p class="sub">Toque numa meta para abrir, escrever detalhes e anexar uma foto.</p>`
-      : `<p class="empty">${done.length ? 'Nenhuma meta em andamento. Que tal escrever a próxima?' : 'O mural está vazio. Escreva aonde você quer chegar.'}</p>`}
+    <div class="row" style="margin-top:6px"><button class="primary" data-act="gnew">+ nova meta</button></div>
+    ${pend.length ? `<div class="wall">${pend.map(noteHTML).join('')}</div><p class="sub">Toque numa meta para ver a ficha dela.</p>`
+      : `<p class="empty">${done.length ? 'Nenhuma meta em andamento. Que tal escrever a próxima?' : 'O mural está vazio. Crie a sua primeira meta, passo a passo.'}</p>`}
     ${done.length ? `<div class="row" style="margin-top:14px"><button data-act="gshowdone">${ui.showDoneGoals ? 'ocultar' : 'mostrar'} metas concluídas (${done.length})</button></div>` : ''}
     ${done.length && ui.showDoneGoals ? `<div class="wall">${done.map(noteHTML).join('')}</div>` : ''}`;
 }
+
+/* ---------- ficha da meta ---------- */
+async function openGoalSheet(id, carry = []) {
+  const g = find(S.goals, id);
+  if (!g) return;
+  const pending = carry;
+  const info = (k, v) => v ? `<div class="gi"><b>${k}</b>${esc(v)}</div>` : '';
+  const sheet = () => {
+    const pr = goalProgress(g), pct = Math.round(pr.p * 100), typed = g.type && g.type !== 'simple', dl = deadlineLabel(g);
+    let ctl = '';
+    if (g.type === 'counter') ctl = `<div class="row"><button type="button" data-gc="-1">−1</button><button type="button" class="primary" data-gc="1">+1</button></div>`;
+    if (g.type === 'steps') ctl = `<div class="hsubs" style="margin-left:6px">${(g.steps || []).map(s => `<div class="hsub ${s.done ? 'dn' : ''}">${ck(s.done, `data-gs="${s.id}"`, 'sm')}<span class="tx2">${esc(s.text)}</span><button type="button" class="ghost" data-gsd="${s.id}" title="remover etapa">✕</button></div>`).join('')}
+      <div class="row" style="margin-top:6px"><input type="text" id="gsnew" class="grow" placeholder="nova etapa…" autocomplete="off"><button type="button" class="primary" data-gsa>ok</button></div></div>`;
+    return `${g.photo ? `<img class="gimg" src="${g.photo}" alt="">` : ''}
+      <div class="lkind" style="color:var(--blue)">${GTYPES[g.type || 'simple']}${g.done ? ' · conquistada' : ''}</div>
+      <h3 style="font-size:32px;line-height:1">${esc(g.text)}</h3>
+      ${typed ? `${trail(pr.p)}<div class="pct"><span>${esc(pr.label)}</span><span>${pct}%</span></div>` : ''}
+      ${dl && !g.done ? `<div class="sub">${dl} · ${shortDate(g.deadline)}</div>` : ''}
+      ${ctl}
+      ${info('Porquê que mexe com você', g.why)}${info('Primeiro passo', g.first)}
+      ${g.obstacle ? info('Se isso atrapalhar', `${g.obstacle}${g.plan ? ' → então eu vou ' + g.plan : ''}`) : ''}
+      ${info('Custo de ficar parado', g.cost)}${info('Provas de que é possível', g.proof)}${info('Recompensa', g.reward)}
+      <div class="row sp"><button type="button" data-v='"edit"'>editar</button><span class="row"><button type="button" data-v='"toggle"'>${g.done ? 'reabrir' : 'conquistada!'}</button><button type="button" class="primary" data-v="null">fechar</button></span></div>`;
+  };
+  const pr = openDlg('', 'wide', false);
+  const card = dlgEl.querySelector('.dlgcard');
+  const draw = () => { const y = card.scrollTop; card.innerHTML = sheet(); card.scrollTop = y; };
+  const after = () => { pending.push(...syncGoals()); save(); draw(); };
+  draw();
+  card.addEventListener('click', e => {
+    const c = e.target.closest('[data-gc]'), d = e.target.closest('[data-gsd]');
+    if (c) { g.count = Math.max(0, (g.count || 0) + Number(c.dataset.gc)); after(); }
+    else if (d) { g.steps = g.steps.filter(s => s.id !== d.dataset.gsd); after(); }
+    else if (e.target.closest('[data-gsa]')) {
+      const i = card.querySelector('#gsnew'), t = i.value.trim();
+      if (t) { g.steps.push({ id: uid(), text: t, done: false }); g.done = false; after(); const n = card.querySelector('#gsnew'); if (n) n.focus(); }
+    }
+  });
+  card.addEventListener('change', e => {
+    const s = e.target.dataset.gs;
+    if (s) { g.steps.find(x => x.id === s).done = e.target.checked; after(); }
+  });
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'gsnew') { e.preventDefault(); card.querySelector('[data-gsa]').click(); } });
+  const v = await pr;
+  if (v === 'edit') {
+    save();
+    await openGoalEdit(id);
+    if (find(S.goals, id)) return openGoalSheet(id, pending);
+    return;
+  }
+  if (v === 'toggle') {
+    g.done = !g.done; g.doneAt = g.done ? today() : null;
+    if (g.done && g.reward && !pending.length) pending.push(`Meta conquistada: ${g.text}! Sua recompensa: ${g.reward}`);
+  }
+  upd(); celebrate(pending);
+}
+
+/* ---------- editar meta ---------- */
+async function openGoalEdit(id) {
+  const g = find(S.goals, id);
+  let photo = g.photo || null, deadline = g.deadline || null, habitId = g.habitId || null;
+  const area = () => `${photo ? `<img class="gimg" src="${photo}" alt="">` : ''}
+    <div class="row"><label class="bt">${photo ? 'trocar foto' : 'anexar foto'}<input type="file" accept="image/*" hidden></label>${photo ? '<button type="button" id="gprem">tirar foto</button>' : ''}</div>`;
+  const habChips = () => S.habits.map(h => `<button type="button" class="fchip ${habitId === h.id ? 'on' : ''}" data-gh="${h.id}">${esc(h.name)}</button>`).join('');
+  const fld = (label, inner) => `<div class="fld"><span>${label}</span>${inner}</div>`;
+  const pr = openDlg(`<form data-goal>
+    <h3>Editar meta</h3>
+    <div id="gphoto">${area()}</div>
+    ${fld('a meta', `<input type="text" name="text" value="${esc(g.text)}" autocomplete="off">`)}
+    ${g.type === 'counter' ? fld('quantidade total e unidade', `<div class="row"><input type="text" inputmode="numeric" name="target" value="${g.target || 1}" style="width:90px"><input type="text" name="unit" class="grow" value="${esc(g.unit || '')}" placeholder="livros, km, reais…"></div>`) : ''}
+    ${g.type === 'habit' ? fld('hábito ligado', `<div class="fchips" id="ghab">${habChips()}</div>`) + fld('dias marcados para conquistar', stepper('target', g.target || 30, 1, 3650)) : ''}
+    ${fld('Porquê que mexe com você', `<textarea name="why" rows="2">${esc(g.why || '')}</textarea>`)}
+    ${fld('Primeiro passo', `<input type="text" name="first" value="${esc(g.first || '')}" autocomplete="off">`)}
+    ${fld('O que pode atrapalhar', `<input type="text" name="obstacle" value="${esc(g.obstacle || '')}" autocomplete="off">`)}
+    ${fld('Se isso acontecer, eu vou…', `<input type="text" name="plan" value="${esc(g.plan || '')}" autocomplete="off">`)}
+    ${fld('Custo de ficar parado', `<textarea name="cost" rows="2">${esc(g.cost || '')}</textarea>`)}
+    ${fld('Provas de que é possível', `<textarea name="proof" rows="2">${esc(g.proof || '')}</textarea>`)}
+    ${fld('Recompensa ao atingir', `<input type="text" name="reward" value="${esc(g.reward || '')}" autocomplete="off">`)}
+    ${fld('Prazo (opcional)', `<div class="row"><button type="button" class="chip" id="gdl"></button></div>`)}
+    <div class="row sp"><button type="button" data-v='"del"'>apagar</button><span class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></span></div>
+  </form>`, 'wide', false);
+  const f = dlgEl.querySelector('form');
+  const dlab = () => { f.querySelector('#gdl').textContent = deadline ? shortDate(deadline) : 'sem prazo'; };
+  dlab();
+  const wire = () => {
+    const box = f.querySelector('#gphoto');
+    box.querySelector('input[type=file]').onchange = async ev => {
+      const file = ev.target.files[0]; if (!file) return;
+      try { photo = await readPhoto(file); } catch (e) { askAlert('Não consegui abrir essa foto.'); return; }
+      box.innerHTML = area(); wire();
+    };
+    const rm = box.querySelector('#gprem'); if (rm) rm.onclick = () => { photo = null; box.innerHTML = area(); wire(); };
+  };
+  wire();
+  f.addEventListener('click', e => {
+    const h = e.target.closest('[data-gh]');
+    if (h) { habitId = h.dataset.gh; f.querySelector('#ghab').innerHTML = habChips(); }
+    else if (e.target.closest('#gdl')) {
+      ui.dp = { target: 'gd', value: deadline, month: (deadline || today()).slice(0, 7), cb: v => { deadline = v; dlab(); }, clearLabel: 'sem prazo' };
+      renderModal();
+    }
+  });
+  const v = await pr;
+  if (!v) return;
+  if (v === 'del') { if (await askConfirm('Apagar esta meta?')) { S.goals = S.goals.filter(x => x.id !== id); upd(); } return; }
+  const old = { ...g };
+  Object.assign(g, { text: (v.text || '').trim() || g.text, why: (v.why || '').trim(), first: (v.first || '').trim(), obstacle: (v.obstacle || '').trim(), plan: (v.plan || '').trim(), cost: (v.cost || '').trim(), proof: (v.proof || '').trim(), reward: (v.reward || '').trim(), deadline, photo });
+  if (g.type === 'counter') { g.target = Math.max(1, parseInt(v.target, 10) || 1); g.unit = (v.unit || '').trim(); }
+  if (g.type === 'habit') { g.habitId = habitId; g.target = Math.max(1, parseInt(v.target, 10) || 30); }
+  if (!save()) { Object.assign(g, old); askAlert('Não coube na memória do aparelho. Tente uma foto menor.'); return; }
+  render();
+}
+
+/* ---------- passo a passo para criar uma meta ---------- */
+async function openWizard() {
+  const w = { step: 0, text: '', why: '', type: 'simple', target: 10, unit: '', stepsText: '', habitId: S.habits[0] ? S.habits[0].id : null, days: 30, first: '', firstTask: true, obstacle: '', plan: '', deadline: null, reward: '', cost: '', proof: '', photo: null };
+  const val = (c, sel) => { const el = c.querySelector(sel); return el ? el.value.trim() : null; };
+  const num = (v, d) => Math.max(1, parseInt(v, 10) || d);
+  const typeBody = () => {
+    if (w.type === 'counter') return `<div class="fld"><span>quanto no total? (e a unidade)</span><div class="row"><input type="text" inputmode="numeric" id="w_target" style="width:90px" value="${w.target}"><input type="text" id="w_unit" class="grow" placeholder="livros, km, reais…" value="${esc(w.unit)}"></div></div>`;
+    if (w.type === 'steps') return `<div class="fld"><span>etapas, uma por linha (a primeira, "Escrever minha meta", já vai marcada)</span><textarea id="w_steps" rows="4" placeholder="escolher o assunto&#10;montar um plano&#10;…">${esc(w.stepsText)}</textarea></div>`;
+    if (w.type === 'habit') return S.habits.length
+      ? `<div class="fld"><span>qual hábito faz essa meta andar?</span><div class="fchips">${S.habits.map(h => `<button type="button" class="fchip ${w.habitId === h.id ? 'on' : ''}" data-wh="${h.id}">${esc(h.name)}</button>`).join('')}</div></div><div class="fld"><span>quantos dias marcados para conquistar?</span>${stepper('w_days', w.days, 1, 3650)}</div>`
+      : `<p class="empty">Você ainda não tem hábitos. Crie um na aba Hábitos e ligue depois, editando a meta. Por enquanto ela fica como simples.</p>`;
+    return `<p class="sub">A meta fica "conquistada" quando você marcar.</p>`;
+  };
+  const typeSummary = () => w.type === 'counter' ? `contador até ${w.target}${w.unit ? ' ' + w.unit : ''}` : w.type === 'steps' ? 'etapas' : w.type === 'habit' && w.habitId ? `hábito "${(S.habits.find(h => h.id === w.habitId) || {}).name}" por ${w.days} dias` : 'simples';
+  const steps = [
+    { h: 'O que exatamente você quer?', hint: 'Quanto mais concreto, mais fácil de começar. Em vez de "ficar em forma", tente "correr 5 km sem parar". Em vez de "ler mais", "ler 12 livros neste ano".', why: 'Metas específicas rendem mais do que "fazer o meu melhor" (Locke e Latham).',
+      body: () => `<input type="text" id="w_text" value="${esc(w.text)}" placeholder="escreva a sua meta" autocomplete="off">`,
+      take: c => { w.text = val(c, '#w_text') ?? w.text; }, need: () => !!w.text, warn: 'Escreva a meta para continuar.' },
+    { h: 'Por que isso importa para você?', hint: 'O que mexe com você nisso? Nos dias difíceis, é essa resposta que sustenta.', why: 'A motivação que vem de dentro dura mais (Deci e Ryan).',
+      body: () => `<textarea id="w_why" rows="3">${esc(w.why)}</textarea>`, take: c => { w.why = val(c, '#w_why') ?? w.why; } },
+    { h: 'Como você vai saber que chegou?', hint: 'Escolha como acompanhar. Pode deixar simples.', why: 'Ver o progresso ajuda a continuar: as pessoas tendem a acelerar quando chegam perto do fim (Kivetz e colegas, 2006).',
+      body: () => `<div class="fchips">${Object.entries(GTYPES).map(([k, l]) => `<button type="button" class="fchip ${w.type === k ? 'on' : ''}" data-wt="${k}">${l}</button>`).join('')}</div>${typeBody()}`,
+      take: c => {
+        if (w.type === 'counter') { w.target = num(val(c, '#w_target'), 10); w.unit = val(c, '#w_unit') ?? w.unit; }
+        if (w.type === 'steps') w.stepsText = c.querySelector('#w_steps') ? c.querySelector('#w_steps').value : w.stepsText;
+        if (w.type === 'habit' && c.querySelector('[name=w_days]')) w.days = num(c.querySelector('[name=w_days]').value, 30);
+      } },
+    { h: 'Qual é o primeiro passo mínimo?', hint: 'O menor passo possível, algo de uns 2 minutos. Começar é a parte mais difícil.', why: 'Começar pequeno ajuda a vencer a inércia (BJ Fogg, James Clear).',
+      body: () => `<input type="text" id="w_first" value="${esc(w.first)}" placeholder="ex.: calçar o tênis e sair para caminhar 5 minutos" autocomplete="off"><label class="opt" style="margin-top:10px"><span class="ck sm"><input type="checkbox" id="w_ft" ${w.firstTask ? 'checked' : ''}><i></i>${CHECK_SVG}</span> colocar como tarefa de hoje</label>`,
+      take: c => { w.first = val(c, '#w_first') ?? w.first; const ft = c.querySelector('#w_ft'); if (ft) w.firstTask = ft.checked; } },
+    { h: 'O que pode atrapalhar?', hint: 'Pense no obstáculo mais provável e no que você vai fazer quando ele aparecer.', why: 'Imaginar o obstáculo e já ter um plano funciona melhor do que só pensar no sucesso (Oettingen, "WOOP"; Gollwitzer, "se... então...").',
+      body: () => `<div class="fld"><span>o obstáculo</span><input type="text" id="w_obs" value="${esc(w.obstacle)}" placeholder="ex.: chegar cansado do trabalho" autocomplete="off"></div><div class="fld"><span>se isso acontecer, eu vou…</span><input type="text" id="w_plan" value="${esc(w.plan)}" placeholder="ex.: caminhar só 5 minutos mesmo assim" autocomplete="off"></div>`,
+      take: c => { w.obstacle = val(c, '#w_obs') ?? w.obstacle; w.plan = val(c, '#w_plan') ?? w.plan; } },
+    { h: 'Até quando?', hint: 'Um prazo dá ritmo, mas é totalmente opcional. Se passar, tudo bem: dá para renovar.', why: 'O "T" de tempo no método SMART (Doran, 1981).',
+      body: () => `<div class="row"><button type="button" class="chip" data-wdate>${w.deadline ? shortDate(w.deadline) : 'sem prazo'}</button></div>`, take: () => {} },
+    { h: 'Qual a recompensa?', hint: 'Combine um prêmio com você mesmo para quando chegar lá.', why: 'Placar e recompensa visíveis ajudam a manter a vontade.',
+      body: () => `<input type="text" id="w_reward" value="${esc(w.reward)}" placeholder="ex.: um jantar especial" autocomplete="off">`, take: c => { w.reward = val(c, '#w_reward') ?? w.reward; } },
+    { h: 'Para os dias difíceis', hint: 'Escreva o que você perde ficando parado e por que é possível. Você vai reler isso quando precisar.', why: 'Dois pontos que você mesmo citou nas ideias do caderno.',
+      body: () => `<div class="fld"><span>custo de ficar parado</span><textarea id="w_cost" rows="2">${esc(w.cost)}</textarea></div><div class="fld"><span>provas de que é possível</span><textarea id="w_proof" rows="2">${esc(w.proof)}</textarea></div>`,
+      take: c => { w.cost = val(c, '#w_cost') ?? w.cost; w.proof = val(c, '#w_proof') ?? w.proof; } },
+    { h: 'Pronto! Sua meta:', hint: '', why: '',
+      body: () => {
+        const gi = (k, v) => v ? `<div class="gi"><b>${k}</b>${esc(v)}</div>` : '';
+        return `${w.photo ? `<img class="gimg" src="${w.photo}" alt="">` : ''}
+          <div class="row"><label class="bt">${w.photo ? 'trocar foto' : 'anexar foto (opcional)'}<input type="file" accept="image/*" hidden id="w_photo"></label></div>
+          ${gi('A meta', w.text)}${gi('Por quê', w.why)}${gi('Acompanhar', typeSummary())}${gi('Primeiro passo', w.first + (w.first && w.firstTask ? ' (vai para as tarefas de hoje)' : ''))}
+          ${gi('Se atrapalhar', w.obstacle ? `${w.obstacle}${w.plan ? ' → ' + w.plan : ''}` : '')}${gi('Prazo', w.deadline ? shortDate(w.deadline) : '')}${gi('Recompensa', w.reward)}${gi('Custo de ficar parado', w.cost)}${gi('Provas', w.proof)}`;
+      }, take: () => {} },
+  ];
+  const last = steps.length - 1;
+  const pr = openDlg('', 'wide', true);
+  dlgLock = true; // não perde o que foi digitado ao tocar fora
+  const card = dlgEl.querySelector('.dlgcard');
+  const draw = () => {
+    const s = steps[w.step];
+    card.innerHTML = `<div class="sub">passo ${w.step + 1} de ${steps.length}</div>
+      <h3>${s.h}</h3>${s.hint ? `<p class="whint">${s.hint}</p>` : ''}
+      ${s.body()}
+      ${s.why ? `<div class="wwhy">por que perguntamos: ${s.why}</div>` : ''}
+      <div id="wwarn" class="sub" style="color:var(--red)"></div>
+      <div class="row sp">${w.step > 0 ? '<button type="button" data-wb>voltar</button>' : '<button type="button" data-v="null">cancelar</button>'}
+        <span class="row">${!s.need && w.step < last ? '<button type="button" class="ghost" data-wn="skip">pular</button>' : ''}${w.step < last ? '<button type="button" class="primary" data-wn="next">próximo</button>' : '<button type="button" class="primary" data-v=\'"done"\'>criar meta</button>'}</span></div>
+      ${w.step > 0 && w.step < last ? '<div style="text-align:right"><button type="button" class="ghost" data-v=\'"done"\'>criar agora com o que já tenho</button></div>' : ''}`;
+    card.scrollTop = 0;
+  };
+  const take = () => steps[w.step].take(card);
+  draw();
+  card.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v === '"done"') { take(); return; } // dlgEl resolve em seguida
+    if (b.dataset.wn) {
+      if (b.dataset.wn === 'next') { take(); if (steps[w.step].need && !steps[w.step].need()) { card.querySelector('#wwarn').textContent = steps[w.step].warn; return; } }
+      w.step++; draw();
+    } else if (b.hasAttribute('data-wb')) { take(); w.step--; draw(); }
+    else if (b.dataset.wt) { take(); w.type = b.dataset.wt; draw(); }
+    else if (b.dataset.wh) { take(); w.habitId = b.dataset.wh; draw(); }
+    else if (b.hasAttribute('data-wdate')) {
+      ui.dp = { target: 'wz', value: w.deadline, month: (w.deadline || today()).slice(0, 7), cb: v => { w.deadline = v; draw(); }, clearLabel: 'sem prazo' };
+      renderModal();
+    }
+  });
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text') { e.preventDefault(); const n = card.querySelector('[data-wn=next]'); if (n) n.click(); } });
+  card.addEventListener('change', async e => {
+    if (e.target.id === 'w_photo' && e.target.files[0]) {
+      try { w.photo = await readPhoto(e.target.files[0]); draw(); } catch (err) { askAlert('Não consegui abrir essa foto.'); }
+    }
+  });
+  const v = await pr;
+  if (v !== 'done' || !w.text) return;
+  const t0 = today();
+  const g = { id: uid(), text: w.text, done: false, created: t0, type: w.type, why: w.why, cost: w.cost, proof: w.proof, reward: w.reward, first: w.first, obstacle: w.obstacle, plan: w.plan, deadline: w.deadline, photo: w.photo };
+  if (w.type === 'counter') { g.target = w.target; g.count = 0; g.unit = w.unit; }
+  if (w.type === 'steps') {
+    const lines = w.stepsText.split('\n').map(x => x.trim()).filter(Boolean);
+    if (lines.length) g.steps = [{ id: uid(), text: 'Escrever minha meta', done: true }, ...lines.map(text => ({ id: uid(), text, done: false }))];
+    else g.type = 'simple';
+  }
+  if (w.type === 'habit') { if (w.habitId) { g.habitId = w.habitId; g.target = w.days; } else g.type = 'simple'; }
+  S.goals.push(g);
+  if (w.first && w.firstTask) S.tasks.push({ id: uid(), text: w.first, done: false, date: t0, prio: 2, parent: null });
+  if (!save() && g.photo) { g.photo = null; askAlert('A foto não coube na memória do aparelho, então a meta foi criada sem ela.'); }
+  upd();
+  openGoalSheet(g.id);
+}
+
 
 /* =============== cartas do Caderninho =============== */
 const DIASL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -936,6 +1180,16 @@ function milestonesNow() {
       push(`habit:${h.id}:${n}`, `${n} dias de "${h.name}"`, `Você já marcou **${n} dias** do hábito **${h.name}**. Não precisam ter sido seguidos: o que conta é que você voltou.${extra}`);
     });
     if (h.goal && days >= h.goal) push('hgoal:' + h.id, `Barra cheia: ${h.name}`, `O hábito **${h.name}** completou a meta de **${h.goal} dias**. Que conquista!\n\nQue tal renovar a meta ou escolher o próximo passo?`);
+  });
+  S.goals.filter(g => g.type && g.type !== 'simple').forEach(g => {
+    const pr = goalProgress(g), pc = pr.p * 100;
+    const crossed = [25, 50, 75].filter(n => pc >= n);
+    if (g.done) { crossed.forEach(n => { ms[`gp:${g.id}:${n}`] = true; }); return; }
+    crossed.slice(0, -1).forEach(n => { ms[`gp:${g.id}:${n}`] = true; }); // se pulou vários, só comemora o mais alto
+    const n = crossed[crossed.length - 1];
+    if (!n) return;
+    const txt = { 25: ['Um quarto do caminho', 'O primeiro quarto é onde muita gente desiste, e você já passou dele.'], 50: ['Metade do caminho!', 'Daqui para frente, cada passo já é descida para a bandeirinha.'], 75: ['Falta pouco!', 'Três quartos feitos. A parte mais difícil ficou para trás.'] }[n];
+    push(`gp:${g.id}:${n}`, `${txt[0]}: ${g.text}`, `Você chegou a **${n}%** da meta **${g.text}** (${pr.label}).\n\n${txt[1]}`);
   });
   S.goals.filter(g => g.done).forEach(g => push('goal:' + g.id, `Meta conquistada: ${g.text}`, `Você conquistou **${g.text}**!${g.reward ? `\n\nE a recompensa combinada é: **${g.reward}**. Aproveite, você merece.` : ''}\n\nSe quiser, escreva uma nota sobre como foi chegar até aqui.`));
   return out;
@@ -1148,7 +1402,7 @@ function render(focusSel) {
   window.scrollTo(0, y);
   if (focusSel) { const el = $(focusSel); if (el) el.focus(); }
 }
-const upd = (focus) => { ensureLetters(); save(); render(focus); };
+const upd = (focus) => { const lines = syncGoals(); ensureLetters(); save(); render(focus); celebrate(lines); };
 
 /* =============== eventos =============== */
 const find = (arr, id) => arr.find(x => x.id === id);
@@ -1251,7 +1505,9 @@ document.addEventListener('click', async e => {
     if (v && v.trim()) { x.text = v.trim(); upd(); }
   }
   else if (a === 'hsubdel') { const h = find(S.habits, id); h.subs = subsOf(h).filter(x => x.id !== el.dataset.s); upd(); }
-  else if (a === 'gopen') openGoal(id);
+  else if (a === 'gopen') openGoalSheet(id);
+  else if (a === 'gnew') openWizard();
+  else if (a === 'gplus') { const g = find(S.goals, id); g.count = (g.count || 0) + 1; upd(); }
   else if (a === 'gshowdone') { ui.showDoneGoals = !ui.showDoneGoals; render(); }
 });
 
@@ -1275,7 +1531,7 @@ async function importData(file) {
   render();
   askAlert('Backup importado!');
 }
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (ui.dp) closeDp(); else if (dlgResolve) dlgResolve(null); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (ui.dp) closeDp(); else if (dlgResolve && !dlgLock) dlgResolve(null); });
 document.addEventListener('input', e => { if (e.target.id === 'newtask') ui.draft = e.target.value; });
 
 document.addEventListener('change', e => {
@@ -1293,7 +1549,6 @@ document.addEventListener('change', e => {
   else if (a === 'hsub') { setSub(find(S.habits, id), today(), el.dataset.s, el.checked); upd(); }
   else if (el.name === 'indef') { const g = $('#f-goal'); if (g) g.classList.toggle('hide', el.checked); }
   else if (a === 'gcheck') { const g = find(S.goals, id); g.done = el.checked; upd(); if (g.done && g.reward) celebrate([`Meta conquistada! Sua recompensa: ${g.reward}`]); }
-  else if (el.id === 'gdetails') { S.goalDetails = el.checked; upd(); }
   else if (el.id === 'hidedone') { S.hideDone = el.checked; upd(); }
 });
 
@@ -1464,7 +1719,7 @@ ensureLetters(); save();
 render();
 setTimeout(checkNewDay, 300);
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => Promise.reject().catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 </script>
 </body>
