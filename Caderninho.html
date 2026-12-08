@@ -324,6 +324,14 @@ nav button{position:relative}
 .note .plus{font-size:16px;padding:0 8px;margin-left:4px;border:1.5px dashed var(--blue);color:var(--blue)}
 .trail{width:100%;height:auto;display:block;margin:6px 0 0}
 .gi{margin-top:8px;font-size:20px;line-height:1.25;word-break:break-word}
+.hgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0;text-align:center}
+.hgrid small{color:var(--pencil);font-size:14px}
+.hd{position:relative;height:38px;border:1.5px dashed transparent;border-radius:var(--wob);display:grid;place-items:center;color:var(--pencil)}
+.hd.due{border-color:var(--pencil)}.hd.hoje{border:2px solid var(--ink);color:var(--ink)}
+.hd em{font-style:normal;font-size:15px;grid-area:1/1}.hd svg{grid-area:1/1;width:30px;height:30px;opacity:.85}
+.hd.ok em{opacity:.35}.hmes{font-weight:400;font-size:22px}
+.nsearch{margin-top:10px;width:100%}
+mark{background:var(--yellow,#f7e27a);color:var(--ink);padding:0 2px;border-radius:3px}
 .gul{margin:2px 0 0;padding-left:22px}
 .gi b{display:block;font-weight:400;font-size:16px;color:var(--blue)}
 .whint{margin:2px 0 6px;font-size:20px;line-height:1.3}
@@ -419,6 +427,35 @@ function readPhoto(file) {
   });
 }
 
+async function openHist(id) {
+  const h = find(S.habits, id);
+  let ym = today().slice(0, 7);
+  const body = () => {
+    const [y, m] = ym.split('-').map(Number), first = new Date(y, m - 1, 1), nd = new Date(y, m, 0).getDate(), t0 = today();
+    let cells = '', due = 0, did = 0;
+    for (let i = 0; i < first.getDay(); i++) cells += '<span></span>';
+    for (let d = 1; d <= nd; d++) {
+      const s = ymd(new Date(y, m - 1, d)), ok = isDone(h, s), dueD = dueOn(h, s) && s <= t0;
+      if (dueD) due++; if (ok) did++;
+      cells += `<span class="hd ${ok ? 'ok' : ''} ${dueD ? 'due' : ''} ${s === t0 ? 'hoje' : ''}">${ok ? CHECK_SVG : ''}<em>${d}</em></span>`;
+    }
+    const tot = Object.keys(h.log).filter(d => isDone(h, d)).length;
+    return `<h3>${esc(h.name)}</h3><div class="sub">${describe(h)}</div>
+      <div class="row sp"><button type="button" data-hm="-1">‹</button><b class="hmes">${MESES[m - 1]} ${y}</b><button type="button" data-hm="1">›</button></div>
+      <div class="hgrid">${DIAS3.map(d => `<small>${d}</small>`).join('')}${cells}</div>
+      <div class="sub">${did} ${plural(did, 'dia feito', 'dias feitos')} neste mês · ${tot} no total</div>
+      <div class="row"><button type="button" class="primary" data-v="null">fechar</button></div>`;
+  };
+  const pr = openDlg('', '', false);
+  const card = dlgEl.querySelector('.dlgcard');
+  const draw = () => { card.innerHTML = body(); };
+  draw();
+  card.addEventListener('click', e => {
+    const b = e.target.closest('[data-hm]'); if (!b) return;
+    const [y, m] = ym.split('-').map(Number); ym = ymd(new Date(y, m - 1 + Number(b.dataset.hm), 1)).slice(0, 7); draw();
+  });
+  await pr;
+}
 async function openHabit(id) {
   const h = find(S.habits, id);
   let type = h.type;
@@ -484,6 +521,29 @@ const dlabel = s => {
 const byDate = (x, y) => (x.date || '9').localeCompare(y.date || '9') || P(y) - P(x);
 const byPrio = (x, y) => P(y) - P(x) || (x.date || '9').localeCompare(y.date || '9');
 
+const REPS = { '': 'não repete', d: 'todo dia', w: 'toda semana', m: 'todo mês' };
+function nextRep(t) {
+  const t0 = today(); let d = t.date || t0;
+  const step = x => { if (t.rep === 'd') return addDays(x, 1); if (t.rep === 'w') return addDays(x, 7);
+    const p = parse(x), n = new Date(p.getFullYear(), p.getMonth() + 1, 1), last = new Date(p.getFullYear(), p.getMonth() + 2, 0).getDate();
+    n.setDate(Math.min(p.getDate(), last)); return ymd(n); };
+  d = step(d);
+  while (d <= t0) d = step(d); // nunca cria a próxima já atrasada
+  return d;
+}
+// Ao concluir uma tarefa que se repete, a próxima já fica esperando; ao desmarcar, ela some (se ninguém mexeu nela).
+function syncRepeat(t) {
+  if (t.parent || !t.rep) return;
+  if (t.done && !t.repMade) {
+    const n = { id: uid(), text: t.text, done: false, date: nextRep(t), prio: t.prio, parent: null, rep: t.rep, reward: t.reward };
+    S.tasks.push(n); t.repMade = n.id;
+    kids(t.id).forEach(k => S.tasks.push({ id: uid(), text: k.text, done: false, date: null, prio: k.prio, parent: n.id }));
+  } else if (!t.done && t.repMade) {
+    const n = find(S.tasks, t.repMade);
+    if (n && !n.done) S.tasks = S.tasks.filter(x => x.id !== n.id && x.parent !== n.id);
+    t.repMade = null;
+  }
+}
 function taskHTML(t) {
   const subs = kids(t.id).filter(k => !(S.hideDone && k.done));
   const late = t.date && !t.done && t.date < today();
@@ -492,7 +552,7 @@ function taskHTML(t) {
       ${ck(t.done, `data-act="toggle" data-id="${t.id}"`)}
       ${!t.parent ? `<button class="pr p${P(t)}" title="prioridade ${PN[P(t)]} (toque para mudar)" data-act="prio" data-id="${t.id}">${'!'.repeat(P(t))}</button>` : ''}
       <div class="tbody">
-        <span class="tx" data-act="edit" data-id="${t.id}">${esc(t.text)}${t.reward && !t.parent ? `<small class="rw">prêmio: ${esc(t.reward)}</small>` : ''}</span>
+        <span class="tx" data-act="edit" data-id="${t.id}">${esc(t.text)}${t.rep && !t.parent ? `<small class="rw" title="${REPS[t.rep]}">↻ ${REPS[t.rep]}</small>` : ''}${t.reward && !t.parent ? `<small class="rw">prêmio: ${esc(t.reward)}</small>` : ''}</span>
         <span class="tools">
           ${!t.parent ? `<button class="chip ${late ? 'late' : ''}" data-act="pickdate" data-id="${t.id}">${dlabel(t.date)}</button>` : ''}
           ${!t.parent ? `<button class="ghost addsub" title="subtarefa" data-act="sub" data-id="${t.id}">+ subtarefa</button>` : ''}
@@ -669,6 +729,7 @@ function viewHabitos() {
       <div class="top">
         ${due ? ck(isDone(h, t0), `data-act="hlog" data-id="${h.id}"`) : `<span class="ck"></span>`}
         <div class="nm"><h3>${esc(h.name)}</h3><div class="sub">${describe(h)}${due ? '' : ` · próximo: ${nx ? shortDate(nx) : '—'}`}</div></div>
+        <button class="ghost" data-act="hhist" data-id="${h.id}" title="ver histórico">histórico</button>
         <button class="ghost" data-act="hedit" data-id="${h.id}" title="editar hábito">editar</button>
         <button class="ghost" data-act="hdel" data-id="${h.id}" title="apagar">✕</button>
       </div>
@@ -998,7 +1059,7 @@ async function openWizard() {
 
 /* =============== cartas do Caderninho =============== */
 const DIASL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const KIND = { boasvindas: 'primeira carta', semana: 'carta da semana', marco: 'carta de marco', surpresa: 'carta surpresa', livro: 'carta de livro' };
+const KIND = { boasvindas: 'primeira carta', semana: 'carta da semana', marco: 'carta de marco', surpresa: 'carta surpresa', livro: 'carta de livro', backup: 'lembrete' };
 const unreadLetters = () => (S.letters || []).filter(l => !l.read).length;
 const mondayOf = d => addDays(d, -((parse(d).getDay() + 6) % 7));
 const LIVROS = [
@@ -1219,6 +1280,12 @@ function ensureLetters() {
   }
   // marcos
   milestonesNow().forEach(m => { L.milestones[m.key] = true; add('marco', m.title, m.body); });
+  // lembrete de backup (a cada 30 dias sem exportar)
+  const lastB = S.lastBackup || L.since;
+  if (diffDays(t0, lastB) >= 30 && (!L.lastBackupLetter || diffDays(t0, L.lastBackupLetter) >= 30)) {
+    L.lastBackupLetter = t0;
+    add('backup', 'Hora de guardar uma cópia', `Faz um tempinho que você não guarda uma cópia do seu Caderninho.\n\nTudo o que você escreve fica **só neste aparelho**. Se o navegador for limpo ou você trocar de celular, os dados podem se perder.\n\nÉ rapidinho: toque em **exportar** logo abaixo (ou na aba Notas, em Backup) e guarde o arquivo em um lugar seguro, como seu e-mail ou nuvem.\n\nPara recuperar depois, é só usar **importar**.`);
+  }
   // surpresa
   const ref = L.lastSurprise || L.since;
   if (diffDays(t0, ref) >= (L.lastSurprise ? 9 : 2)) {
@@ -1260,7 +1327,8 @@ async function openLetter(id) {
   const v = await openDlg(`<div class="lhead"><div><div class="lkind">${KIND[l.kind] || 'carta'}</div><h3>${esc(l.title)}</h3></div>${postmark(l.date)}</div>
     <div class="md lbody">${md(l.body)}</div>
     <div class="lsig">— Caderninho</div>
-    <div class="row sp"><button type="button" data-v='"del"'>apagar</button><button type="button" class="primary" data-v="null">fechar</button></div>`, 'letterpaper wide', false);
+    <div class="row sp"><button type="button" data-v='"del"'>apagar</button><span class="row">${l.kind === 'backup' ? '<button type="button" data-v=\'"bk"\'>exportar agora</button>' : ''}<button type="button" class="primary" data-v="null">fechar</button></span></div>`, 'letterpaper wide', false);
+  if (v === 'bk') exportData();
   if (v === 'del' && await askConfirm('Apagar esta carta?')) S.letters = S.letters.filter(x => x.id !== id);
   upd();
 }
@@ -1310,9 +1378,6 @@ function ensureNotes() {
 function viewMinhasNotas() {
   const fol = S.folders.find(f => f.id === ui.folder);
   if (ui.folder !== 'all' && !fol) ui.folder = 'all';
-  const list = S.notes.filter(n => ui.folder === 'all' || n.folder === ui.folder)
-    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const fname = id => { const f = S.folders.find(x => x.id === id); return f ? f.name : ''; };
   return `
     <div class="fchips">
       <button class="fchip ${ui.folder === 'all' ? 'on' : ''}" data-act="fsel" data-id="all">todas</button>
@@ -1321,12 +1386,28 @@ function viewMinhasNotas() {
     </div>
     ${fol ? `<div class="row"><button class="ghost" data-act="fren" data-id="${fol.id}">renomear pasta</button><button class="ghost" data-act="fdel" data-id="${fol.id}">apagar pasta</button></div>` : ''}
     <div class="row" style="margin-top:6px"><button class="primary" data-act="nnew">+ nova nota</button></div>
-    ${list.map(n => `<div class="ncard" data-act="nopen" data-id="${n.id}">
+    <input type="text" id="nsearch" class="nsearch" placeholder="buscar no texto das notas…" autocomplete="off" value="${esc(ui.nq || '')}">
+    <div id="nlist">${noteListHTML()}</div>
+    `;
+}
+const fold = x => (x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function noteListHTML() {
+  const q = fold((ui.nq || '').trim());
+  const list = S.notes.filter(n => ui.folder === 'all' || n.folder === ui.folder)
+    .filter(n => !q || fold(n.title + '\n' + n.body).includes(q))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const fname = id => { const f = S.folders.find(x => x.id === id); return f ? f.name : ''; };
+  const snip = n => { // trecho em volta do que foi buscado
+    const b = n.body || '', i = fold(b).indexOf(q);
+    if (i < 0) return md(b);
+    const a = Math.max(0, i - 40), z = Math.min(b.length, i + q.length + 80);
+    return `<p>${a > 0 ? '…' : ''}${esc(b.slice(a, i))}<mark>${esc(b.slice(i, i + q.length))}</mark>${esc(b.slice(i + q.length, z))}${z < b.length ? '…' : ''}</p>`;
+  };
+  return list.map(n => `<div class="ncard" data-act="nopen" data-id="${n.id}">
         <div class="nh"><h3>${esc(n.title || 'Sem título')}</h3>${n.date ? `<span class="nd">${shortDate(n.date)}</span>` : ''}</div>
         ${n.folder && fname(n.folder) ? `<div class="nf">pasta: ${esc(fname(n.folder))}</div>` : ''}
-        <div class="md clamp">${md(n.body)}</div>
-      </div>`).join('') || `<p class="empty">Nenhuma nota aqui ainda. Escreva a primeira ✎</p>`}
-    `;
+        <div class="md clamp">${q ? snip(n) : md(n.body)}</div>
+      </div>`).join('') || `<p class="empty">${q ? 'Nada encontrado nas notas.' : 'Nenhuma nota aqui ainda. Escreva a primeira ✎'}</p>`;
 }
 
 const backupHTML = () => `<div class="backup">
@@ -1426,11 +1507,19 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'edit') {
     const t = find(S.tasks, id);
-    const v = await openDlg(`<form data-task><h3>Editar tarefa</h3>
+    const rf0 = openDlg(`<form data-task><h3>Editar tarefa</h3>
       <input type="text" name="text" value="${esc(t.text)}" autocomplete="off">
-      ${t.parent ? '' : `<div class="fld"><span>recompensa ao concluir (opcional)</span><input type="text" name="reward" value="${esc(t.reward || '')}" placeholder="ex.: um café" autocomplete="off"></div>`}
+      ${t.parent ? '' : `<div class="fld"><span>recompensa ao concluir (opcional)</span><input type="text" name="reward" value="${esc(t.reward || '')}" placeholder="ex.: um café" autocomplete="off"></div>
+      <div class="fld"><span>repetir</span><input type="hidden" name="rep" value="${t.rep || ''}"><div class="fchips" id="reps">${Object.entries(REPS).map(([k, l]) => `<button type="button" class="fchip ${(t.rep || '') === k ? 'on' : ''}" data-rp="${k}">${l}</button>`).join('')}</div></div>`}
       <div class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></div></form>`);
-    if (v && v.text.trim()) { t.text = v.text.trim(); if (!t.parent) t.reward = (v.reward || '').trim(); upd(); }
+    const rf = dlgEl.querySelector('form');
+    rf.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-rp]'); if (!b) return;
+      rf.querySelector('[name=rep]').value = b.dataset.rp;
+      rf.querySelectorAll('[data-rp]').forEach(x => x.classList.toggle('on', x === b));
+    });
+    const v = await rf0;
+    if (v && v.text.trim()) { t.text = v.text.trim(); if (!t.parent) { t.reward = (v.reward || '').trim(); t.rep = v.rep || ''; if (!t.rep) t.repMade = null; } upd(); }
   }
   else if (a === 'prio') { const t = find(S.tasks, id); t.prio = P(t) % 3 + 1; upd(); }
   else if (a === 'newprio') { ui.newPrio = ui.newPrio % 3 + 1; render(); }
@@ -1503,6 +1592,7 @@ document.addEventListener('click', async e => {
     if (v && v.trim()) { (h.subs = h.subs || []).push({ id: uid(), text: v.trim() }); upd(); }
   }
   else if (a === 'hedit') openHabit(id);
+  else if (a === 'hhist') openHist(id);
   else if (a === 'hsubren') {
     const h = find(S.habits, id), x = subsOf(h).find(z => z.id === el.dataset.s), v = await askText('Renomear parte do dia', x.text);
     if (v && v.trim()) { x.text = v.trim(); upd(); }
@@ -1516,6 +1606,7 @@ document.addEventListener('click', async e => {
 
 function exportData() {
   const blob = new Blob([JSON.stringify({ app: 'caderninho', versao: 1, exportado: new Date().toISOString(), dados: S }, null, 1)], { type: 'application/json' });
+  S.lastBackup = today(); save();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `caderninho-${today()}.json`;
   document.body.appendChild(a); a.click(); a.remove();
@@ -1535,7 +1626,10 @@ async function importData(file) {
   askAlert('Backup importado!');
 }
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (ui.dp) closeDp(); else if (dlgResolve && !dlgLock) dlgResolve(null); });
-document.addEventListener('input', e => { if (e.target.id === 'newtask') ui.draft = e.target.value; });
+document.addEventListener('input', e => {
+  if (e.target.id === 'newtask') ui.draft = e.target.value;
+  else if (e.target.id === 'nsearch') { ui.nq = e.target.value; const l = $('#nlist'); if (l) l.innerHTML = noteListHTML(); }
+});
 
 document.addEventListener('change', e => {
   const el = e.target, a = el.dataset.act, id = el.dataset.id;
@@ -1544,6 +1638,7 @@ document.addEventListener('change', e => {
     const t = find(S.tasks, id); t.done = el.checked;
     if (!t.parent) { t.doneAt = el.checked ? today() : null; kids(id).forEach(k => k.done = el.checked); }
     else if (el.checked === false) { const p = find(S.tasks, t.parent); if (p) { p.done = false; p.doneAt = null; } }
+    syncRepeat(t);
     const lines = [];
     if (el.checked && !t.parent) { if (t.reward) lines.push(`Tarefa concluída! Sua recompensa: ${t.reward}`); lines.push(...evalRewards()); }
     upd(); celebrate(lines);
