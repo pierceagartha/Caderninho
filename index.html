@@ -325,6 +325,7 @@ nav button{position:relative}
 .note .plus{font-size:16px;padding:0 8px;margin-left:4px;border:1.5px dashed var(--blue);color:var(--blue)}
 .trail{width:100%;height:auto;display:block;margin:6px 0 0}
 .gi{margin-top:8px;font-size:20px;line-height:1.25;word-break:break-word}
+.gul{margin:2px 0 0;padding-left:22px}
 .gi b{display:block;font-weight:400;font-size:16px;color:var(--blue)}
 .whint{margin:2px 0 6px;font-size:20px;line-height:1.3}
 .wwhy{margin-top:8px;font-size:15px;line-height:1.25;color:var(--blue);opacity:.9}
@@ -796,7 +797,7 @@ async function openGoalSheet(id, carry = []) {
       ${ctl}
       ${info('Porquê que mexe com você', g.why)}${info('Primeiro passo', g.first)}
       ${g.obstacle ? info('Se isso atrapalhar', `${g.obstacle}${g.plan ? ' → então eu vou ' + g.plan : ''}`) : ''}
-      ${info('Custo de ficar parado', g.cost)}${info('Provas de que é possível', g.proof)}${info('Recompensa', g.reward)}
+      ${info('Custo de ficar parado', g.cost)}${g.proof ? `<div class="gi"><b>Provas de que é possível</b><ul class="gul">${g.proof.split('\n').map(x => x.trim()).filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}${info('Recompensa', g.reward)}
       <div class="row sp"><button type="button" data-v='"edit"'>editar</button><span class="row"><button type="button" data-v='"toggle"'>${g.done ? 'reabrir' : 'conquistada!'}</button><button type="button" class="primary" data-v="null">fechar</button></span></div>`;
   };
   const pr = openDlg('', 'wide', false);
@@ -851,7 +852,7 @@ async function openGoalEdit(id) {
     ${fld('O que pode atrapalhar', `<input type="text" name="obstacle" value="${esc(g.obstacle || '')}" autocomplete="off">`)}
     ${fld('Se isso acontecer, eu vou…', `<input type="text" name="plan" value="${esc(g.plan || '')}" autocomplete="off">`)}
     ${fld('Custo de ficar parado', `<textarea name="cost" rows="2">${esc(g.cost || '')}</textarea>`)}
-    ${fld('Provas de que é possível', `<textarea name="proof" rows="2">${esc(g.proof || '')}</textarea>`)}
+    ${fld('Provas de que é possível (uma por linha)', `<textarea name="proof" rows="3">${esc(g.proof || '')}</textarea>`)}
     ${fld('Recompensa ao atingir', `<input type="text" name="reward" value="${esc(g.reward || '')}" autocomplete="off">`)}
     ${fld('Prazo (opcional)', `<div class="row"><button type="button" class="chip" id="gdl"></button></div>`)}
     <div class="row sp"><button type="button" data-v='"del"'>apagar</button><span class="row"><button type="button" data-v="null">cancelar</button><button class="primary">salvar</button></span></div>
@@ -926,13 +927,14 @@ async function openWizard() {
     { h: 'Qual a recompensa?', hint: 'Combine um prêmio com você mesmo para quando chegar lá.', why: 'Placar e recompensa visíveis ajudam a manter a vontade.',
       body: () => `<input type="text" id="w_reward" value="${esc(w.reward)}" placeholder="ex.: um jantar especial" autocomplete="off">`, take: c => { w.reward = val(c, '#w_reward') ?? w.reward; } },
     { h: 'Para os dias difíceis', hint: 'Escreva o que você perde ficando parado e por que é possível. Você vai reler isso quando precisar.', why: 'Dois pontos que você mesmo citou nas ideias do caderno.',
-      body: () => `<div class="fld"><span>custo de ficar parado</span><textarea id="w_cost" rows="2">${esc(w.cost)}</textarea></div><div class="fld"><span>provas de que é possível</span><textarea id="w_proof" rows="2">${esc(w.proof)}</textarea></div>`,
+      body: () => `<div class="fld"><span>custo de ficar parado</span><textarea id="w_cost" rows="2">${esc(w.cost)}</textarea></div><div class="fld"><span>provas de que é possível (uma por linha, viram marcadores)</span><textarea id="w_proof" rows="3" placeholder="já consegui algo parecido\nalguém que conheço fez">${esc(w.proof)}</textarea></div>`,
       take: c => { w.cost = val(c, '#w_cost') ?? w.cost; w.proof = val(c, '#w_proof') ?? w.proof; } },
+    { h: 'Quer uma foto que represente a meta?', hint: 'Uma imagem que lembre onde você quer chegar. Ela aparece no mural e na ficha. Pode pular.', why: 'Visualizar o resultado desejado ajuda a manter o foco.',
+      body: () => `${w.photo ? `<img class="gimg" src="${w.photo}" alt="">` : ''}<div class="row"><label class="bt">${w.photo ? 'trocar foto' : 'anexar foto'}<input type="file" accept="image/*" hidden id="w_photo"></label>${w.photo ? '<button type="button" data-wnophoto>tirar foto</button>' : ''}</div>`, take: () => {} },
     { h: 'Pronto! Sua meta:', hint: '', why: '',
       body: () => {
         const gi = (k, v) => v ? `<div class="gi"><b>${k}</b>${esc(v)}</div>` : '';
         return `${w.photo ? `<img class="gimg" src="${w.photo}" alt="">` : ''}
-          <div class="row"><label class="bt">${w.photo ? 'trocar foto' : 'anexar foto (opcional)'}<input type="file" accept="image/*" hidden id="w_photo"></label></div>
           ${gi('A meta', w.text)}${gi('Por quê', w.why)}${gi('Acompanhar', typeSummary())}${gi('Primeiro passo', w.first + (w.first && w.firstTask ? ' (vai para as tarefas de hoje)' : ''))}
           ${gi('Se atrapalhar', w.obstacle ? `${w.obstacle}${w.plan ? ' → ' + w.plan : ''}` : '')}${gi('Prazo', w.deadline ? shortDate(w.deadline) : '')}${gi('Recompensa', w.reward)}${gi('Custo de ficar parado', w.cost)}${gi('Provas', w.proof)}`;
       }, take: () => {} },
@@ -964,6 +966,7 @@ async function openWizard() {
     } else if (b.hasAttribute('data-wb')) { take(); w.step--; draw(); }
     else if (b.dataset.wt) { take(); w.type = b.dataset.wt; draw(); }
     else if (b.dataset.wh) { take(); w.habitId = b.dataset.wh; draw(); }
+    else if (b.hasAttribute('data-wnophoto')) { w.photo = null; draw(); }
     else if (b.hasAttribute('data-wdate')) {
       ui.dp = { target: 'wz', value: w.deadline, month: (w.deadline || today()).slice(0, 7), cb: v => { w.deadline = v; draw(); }, clearLabel: 'sem prazo' };
       renderModal();
