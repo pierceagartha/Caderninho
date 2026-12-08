@@ -1,6 +1,6 @@
 // Service worker: guarda o app para funcionar offline.
 // Troque a versão ao publicar mudanças para forçar a atualização do cache.
-const VERSION = 'caderninho-v19';
+const VERSION = 'caderninho-v20';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',

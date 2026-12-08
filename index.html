@@ -292,8 +292,36 @@ small.rw,.gr{display:block;font-family:'Patrick Hand',cursive;font-size:16px;lin
 .subs{margin-bottom:2px}
 .ffilter{margin:4px 0 2px}
 .ffilter .chip{opacity:.85}
+.divs{display:flex;gap:6px;margin:6px 0 4px}
+.divs button{flex:1;font-family:'Caveat',cursive;font-weight:700;font-size:26px;line-height:1.1;padding:4px 6px;border-radius:14px 14px 4px 4px/18px 18px 4px 4px;background:var(--paper-2);position:relative}
+.divs button.on{background:var(--hl);box-shadow:2px 3px 0 rgba(42,42,58,.25)}
+.divs .n{display:inline-block;min-width:22px;height:22px;line-height:22px;margin-left:6px;border-radius:50%;background:var(--red);color:#fff;font-size:17px;font-family:'Patrick Hand',cursive;font-weight:400;vertical-align:3px}
+nav button{position:relative}
+.dot{position:absolute;top:-3px;right:-1px;width:13px;height:13px;border-radius:50%;background:var(--red);border:2px solid var(--paper)}
+.env{position:relative;margin:22px 0;padding:34px 14px 12px;background:#e4edf2;border:2px solid var(--ink);border-radius:var(--wob);box-shadow:2px 3px 0 rgba(42,42,58,.2);cursor:pointer}
+.env:active{background:#d6e4ec}
+.env .flap{position:absolute;left:0;top:0;width:100%;height:28px}
+.env .eb{padding-right:104px;min-height:62px}
+.env .lk{font-size:16px;color:#25407a}
+.env h3{font-size:27px;color:#25407a;word-break:break-word}
+.env .ld{font-size:16px;color:var(--pencil)}
+.env .pm{position:absolute;right:6px;top:34px;width:96px;opacity:.95}
+.env.new h3{text-decoration:underline;text-decoration-style:wavy;text-decoration-thickness:1px}
+.env:not(.new){background:#edf2f4}
+.seal{position:absolute;left:50%;top:7px;margin-left:-18px;width:36px;height:36px;line-height:34px;text-align:center;color:#ffd9d3;font-family:'Caveat',cursive;font-weight:700;font-size:26px;border-radius:48% 52% 50% 50%/52% 48% 52% 48%;background:radial-gradient(circle at 35% 30%,#e0574b,#a52d24);box-shadow:1px 2px 0 rgba(0,0,0,.35);z-index:2}
+.dp.letterpaper{background-color:#eef3f6;background-image:repeating-linear-gradient(transparent 0 31px,#c5d6df 31px 32px);animation:unfold .5s ease-out;transform-origin:top center}
+@keyframes unfold{from{transform:scaleY(.12);opacity:.2}to{transform:none;opacity:1}}
+.lhead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.lhead .pm{width:108px;flex:none;margin-top:-2px}
+.lkind{font-size:16px;color:var(--red)}
+.letterpaper h3{color:#25407a;font-size:32px}
+.letterpaper .lbody{font-family:'Caveat',cursive;font-size:25px;line-height:1.2;color:#25407a;margin-top:4px}
+.letterpaper .lbody li::marker{color:var(--red)}
+.letterpaper .lbody blockquote{border-color:#25407a;color:#25407a}
+.lsig{font-family:'Caveat',cursive;font-weight:700;font-size:30px;color:#25407a;text-align:right;transform:rotate(-2deg);margin:6px 8px 0 0}
+
 footer{margin-top:40px;font-size:16px;color:var(--pencil)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -458,11 +486,11 @@ async function openGoal(id) {
 const KEY = 'rotinas-desenhadas.v1';
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-const DEFAULTS = () => ({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data', goalDetails: false, notes: [], folders: [], notesSeeded: false, rewards: [] });
+const DEFAULTS = () => ({ tasks: [], habits: [], goals: [], hideDone: false, sort: 'data', goalDetails: false, notes: [], folders: [], notesSeeded: false, rewards: [], letters: [], letterState: null });
 S = Object.assign(DEFAULTS(), S || {});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } };
 
-const ui = { day: today(), folder: 'all', tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showFuture: false, futureDay: null, showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
+const ui = { day: today(), folder: 'all', tab: 'tarefas', cal: today().slice(0, 7), sel: today(), showFuture: false, futureDay: null, notesTab: 'notas', showDoneGoals: false, subFor: null, habitForm: false, newDate: today(), newPrio: 2, draft: '', dp: null };
 
 const TABS = [['tarefas','Tarefas'],['habitos','Hábitos'],['metas','Metas'],['agenda','Calendário'],['notas','Notas']];
 
@@ -723,6 +751,142 @@ function viewMetas() {
     ${done.length && ui.showDoneGoals ? `<div class="wall">${done.map(noteHTML).join('')}</div>` : ''}`;
 }
 
+/* =============== cartas do Caderninho =============== */
+const DIASL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const KIND = { boasvindas: 'primeira carta', semana: 'carta da semana', marco: 'carta de marco', surpresa: 'carta surpresa' };
+const unreadLetters = () => (S.letters || []).filter(l => !l.read).length;
+const mondayOf = d => addDays(d, -((parse(d).getDay() + 6) % 7));
+const SURPRESAS = [
+  { t: 'O hábito não tem prazo de validade', b: 'Você já deve ter ouvido que um hábito se forma em 21 dias. Um estudo da University College London (Lally e colegas, 2009) acompanhou voluntários criando um hábito novo e viu algo diferente: levou, em média, cerca de **66 dias**, e variou muito de pessoa para pessoa (de 18 a 254 dias). Também notou que **perder um dia aqui e ali não estragou o processo**.', x: 'Dê a um hábito dois meses, sem pressa. Um dia perdido não zera nada.' },
+  { t: 'Se... então...', b: 'O psicólogo Peter Gollwitzer estudou um truque simples: em vez de só decidir "vou fazer", você define **quando e onde**. Por exemplo: "Se for 7h e eu terminar o café, então medito por 5 minutos". Uma grande revisão de estudos (Gollwitzer e Sheeran, 2006) concluiu que esse tipo de plano ajuda, de forma moderada a grande, a transformar intenção em ação.', x: 'Escolha um hábito do app e escreva o seu "Se... então..." numa nota.' },
+  { t: 'Comece pequeno de verdade', b: 'BJ Fogg, pesquisador de Stanford que criou o método *Tiny Habits*, defende que mudanças duram mais quando começam **tão pequenas que dá vergonha de não fazer**: duas flexões, um parágrafo, uma página. Na visão dele, o que fixa o hábito não é a força de vontade, é a **sensação boa de ter conseguido**.', x: 'Reduza a tarefa de hoje ao menor passo possível. Faça e comemore, nem que seja só marcando a caixinha com capricho.' },
+  { t: 'Pequenas vitórias movem a gente', b: 'Teresa Amabile e Steven Kramer (*The Progress Principle*, 2011) analisaram milhares de registros de diário de profissionais e viram que os melhores dias, em motivação e humor, eram os em que a pessoa **percebia algum progresso, mesmo pequeno**. Não era preciso uma grande conquista.', x: 'No fim do dia, olhe o que foi feito, não o que faltou. Procure uma pequena vitória.' },
+  { t: 'Tropeçou? Seja gentil', b: 'Em experimentos de Juliana Breines e Serena Chen (2012), pessoas que foram incentivadas a ter **autocompaixão** depois de uma falha mostraram mais motivação para melhorar e se dedicaram mais a se preparar do que quem só tentou se sentir bem consigo mesmo. Ser duro demais com a gente costuma custar energia, não gerar progresso.', x: 'Da próxima vez que errar, fale consigo como falaria com um amigo querido.' },
+  { t: 'Tarefa anotada pesa menos', b: 'Em estudos de E. J. Masicampo e Roy Baumeister (2011), quem fez **um plano específico** para uma meta pendente teve menos pensamentos intrusivos sobre ela, como se a cabeça pudesse largar o assunto. Anotar ajuda a tirar a coisa da cabeça.', x: 'Anote aquilo que fica rodando na sua mente, com um dia para fazer.' },
+  { t: 'O sonho precisa do obstáculo', b: 'A pesquisadora Gabriele Oettingen estudou o que acontece quando a gente só visualiza o final feliz. Em vários estudos, **imaginar só o sucesso reduziu a energia para agir**, enquanto combinar o desejo com os obstáculos prováveis e um plano para eles funcionou melhor. Ela chama o método de **WOOP** (desejo, resultado, obstáculo, plano).', x: 'Pense numa meta sua: qual é o obstáculo mais provável? E o que você fará quando ele aparecer?' },
+  { t: 'O ambiente faz metade do trabalho', b: 'Num estudo com diários (Wendy Wood e colegas, 2002), cerca de **43%** do que as pessoas faziam no dia a dia eram ações repetidas quase no automático, normalmente no mesmo lugar. Ou seja, o contexto puxa muito mais do que a gente imagina.', x: 'Deixe à vista o que você quer fazer (o livro no travesseiro) e esconda o que atrapalha.' },
+  { t: 'Três coisas que sustentam a motivação', b: 'A Teoria da Autodeterminação, de Edward Deci e Richard Ryan, sugere que a motivação dura mais quando sentimos **autonomia** (escolhi isto), **competência** (estou melhorando) e **vínculo** (não estou sozinho). Por isso o "porquê" da sua meta importa: ele é seu.', x: 'Abra uma meta e escreva "Porquê que mexe com você". Se já escreveu, releia.' },
+  { t: 'Uma coisa de cada vez', b: 'Pesquisas sobre alternar entre tarefas (a partir de Rogers e Monsell, 1995) mostram que **trocar de uma atividade para outra custa tempo e atenção**, mesmo quando não percebemos. Fazer menos coisas ao mesmo tempo costuma terminar mais rápido.', x: 'Escolha uma tarefa, 25 minutos, celular longe. Depois pare e respire.' },
+];
+const SURP_FIM = '\n\n_Isto é um resumo simples de pesquisas. Se o assunto te interessar, vale buscar mais._';
+
+function weekStats(a, b) {
+  const inR = d => d >= a && d <= b;
+  const tasks = roots().filter(t => t.done && t.doneAt && inR(t.doneAt));
+  const perDay = {}; const bump = d => { perDay[d] = (perDay[d] || 0) + 1; };
+  tasks.forEach(t => bump(t.doneAt));
+  const habs = [];
+  S.habits.forEach(h => {
+    const ds = Object.keys(h.log).filter(d => inR(d) && isDone(h, d));
+    ds.forEach(bump);
+    let due = 0; for (let d = a; d <= b; d = addDays(d, 1)) if (dueOn(h, d)) due++;
+    if (ds.length) habs.push({ name: h.name, x: ds.length, y: Math.max(due, ds.length) });
+  });
+  const best = Object.entries(perDay).sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0]))[0];
+  return { tasks: tasks.length, habs, best, total: tasks.length + habs.reduce((n, h) => n + h.x, 0) };
+}
+const lifetimeActivity = () => S.tasks.some(t => t.done) || S.habits.some(h => Object.keys(h.log).length);
+
+function weeklyLetter(a, b) {
+  const st = weekStats(a, b), prev = weekStats(addDays(a, -7), addDays(a, -1)).tasks;
+  const title = `Semana de ${shortDate(a)} a ${shortDate(b)}`;
+  if (!st.total) return { title: 'Uma semana tranquila', body: 'Semana mais quieta por aqui, e tudo bem: todo mundo tem semanas assim.\n\nO seu caderno continua esperando, sem pressa. Quando quiser retomar, **um passo pequeno já conta**.\n\nEstou por aqui!' };
+  const open = ['Oi! Passando para contar como foi a sua semana.', 'Olá! Dei uma olhada no seu caderno e tenho boas notícias.', 'Chegou a hora do nosso balanço da semana.'];
+  const close = ['Continue no seu ritmo. Estou por aqui!', 'Orgulhe-se do que foi feito. Até a próxima carta!', 'Um passo de cada vez é o que constrói tudo isso.'];
+  const L = [open[Math.abs(hash(a)) % 3], ''];
+  if (st.tasks) L.push(`- Você concluiu **${st.tasks} ${plural(st.tasks, 'tarefa', 'tarefas')}**${prev && st.tasks > prev ? `, mais do que na semana anterior (${prev})` : ''}.`);
+  st.habs.forEach(h => L.push(`- **${h.name}**: ${h.x} de ${h.y} ${plural(h.y, 'dia', 'dias')}.`));
+  if (st.best && st.best[1] >= 2) L.push(`- Seu dia mais cheio foi **${DIASL[parse(st.best[0]).getDay()]}**.`);
+  const total = S.tasks.filter(t => !t.parent && t.done).length;
+  if (total) L.push('', `No total, já são **${total}** ${plural(total, 'tarefa concluída', 'tarefas concluídas')} aqui no Caderninho.`);
+  L.push('', close[Math.abs(hash(b)) % 3]);
+  return { title, body: L.join('\n') };
+}
+
+function milestonesNow() {
+  const ms = S.letterState.milestones, out = [];
+  const push = (key, title, body) => { if (!ms[key]) out.push({ key, title, body }); };
+  const total = S.tasks.filter(t => !t.parent && t.done).length;
+  [10, 25, 50, 100, 250, 500, 1000].forEach(n => { if (total >= n) push('tasks:' + n, `${n} tarefas concluídas!`, `Você acabou de passar de **${n} tarefas concluídas** no Caderninho.\n\nCada uma foi uma decisão sua de fazer. Isso é construção. Parabéns!`); });
+  S.habits.forEach(h => {
+    const days = Object.keys(h.log).filter(d => isDone(h, d)).length;
+    [7, 21, 30, 66, 100, 200, 365].forEach(n => {
+      if (days < n) return;
+      const extra = n === 66 ? '\n\nCuriosidade: um estudo da UCL (Lally e colegas, 2009) viu que, em média, formar um hábito levou cerca de 66 dias. Você chegou lá!' : n === 7 ? '\n\nUma semana inteira de dedicação. O começo é a parte mais difícil.' : '';
+      push(`habit:${h.id}:${n}`, `${n} dias de "${h.name}"`, `Você já marcou **${n} dias** do hábito **${h.name}**. Não precisam ter sido seguidos: o que conta é que você voltou.${extra}`);
+    });
+    if (h.goal && days >= h.goal) push('hgoal:' + h.id, `Barra cheia: ${h.name}`, `O hábito **${h.name}** completou a meta de **${h.goal} dias**. Que conquista!\n\nQue tal renovar a meta ou escolher o próximo passo?`);
+  });
+  S.goals.filter(g => g.done).forEach(g => push('goal:' + g.id, `Meta conquistada: ${g.text}`, `Você conquistou **${g.text}**!${g.reward ? `\n\nE a recompensa combinada é: **${g.reward}**. Aproveite, você merece.` : ''}\n\nSe quiser, escreva uma nota sobre como foi chegar até aqui.`));
+  return out;
+}
+
+// Chamada sempre que o app abre ou algo muda. Devolve quantas cartas novas chegaram.
+function ensureLetters() {
+  if (!Array.isArray(S.letters)) S.letters = [];
+  const t0 = today(); let n = 0;
+  const add = (kind, title, body) => { S.letters.push({ id: uid(), kind, title, body, date: t0, read: false }); n++; };
+  let L = S.letterState;
+  if (!L) {
+    L = S.letterState = { since: t0, lastWeek: addDays(mondayOf(t0), -7), milestones: {}, lastSurprise: null, used: [] };
+    milestonesNow().forEach(m => { L.milestones[m.key] = true; }); // o que já existia não vira carta
+    add('boasvindas', 'Bem-vindo ao Caderninho!', 'Esta é a sua primeira carta.\n\nVou aparecer por aqui de vez em quando:\n\n- toda semana, com um resumo do que você construiu;\n- quando você alcançar marcos (como 10 tarefas concluídas ou 30 dias de um hábito);\n- e, às vezes, com uma surpresa: uma ideia ou estudo curto sobre desenvolvimento pessoal.\n\nAqui só entram notícias boas e curiosidades, **nada de cobrança**. As cartas ficam separadas das suas notas e têm sempre o carimbo do Caderninho.\n\nBoa jornada!');
+    return n;
+  }
+  // carta da semana que passou
+  const wk = addDays(mondayOf(t0), -7);
+  if (L.lastWeek !== wk) {
+    L.lastWeek = wk;
+    const end = addDays(wk, 6);
+    if (end >= L.since && (weekStats(wk, end).total || lifetimeActivity())) { const w = weeklyLetter(wk, end); add('semana', w.title, w.body); }
+  }
+  // marcos
+  milestonesNow().forEach(m => { L.milestones[m.key] = true; add('marco', m.title, m.body); });
+  // surpresa
+  const ref = L.lastSurprise || L.since;
+  if (diffDays(t0, ref) >= (L.lastSurprise ? 9 : 2)) {
+    let free = SURPRESAS.map((_, i) => i).filter(i => !L.used.includes(i));
+    if (!free.length) { L.used = []; free = SURPRESAS.map((_, i) => i); }
+    const i = free[Math.abs(hash(t0)) % free.length], sp = SURPRESAS[i];
+    L.used.push(i); L.lastSurprise = t0;
+    add('surpresa', sp.t, `${sp.b}\n\n**Para experimentar:** ${sp.x}${SURP_FIM}`);
+  }
+  return n;
+}
+
+function postmark(d) {
+  const dt = parse(d), dd = `${dt.getDate()} ${MES3[dt.getMonth()].toUpperCase()}`;
+  return `<svg class="pm" viewBox="0 0 120 80" aria-hidden="true">
+    <g transform="translate(70 6)"><rect width="42" height="52" fill="#fffaf0" stroke="#3b5b92" stroke-width="2" stroke-dasharray="3 2"/><path d="M10 30 L18 40 L33 18" fill="none" stroke="#3b5b92" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g transform="rotate(-14 44 42)" fill="none" stroke="#c0453a" opacity=".88"><circle cx="44" cy="42" r="30" stroke-width="2.4"/><circle cx="44" cy="42" r="24" stroke-width="1.2"/>
+      <text x="44" y="36" text-anchor="middle" font-size="8.5" font-family="Patrick Hand, cursive" fill="#c0453a" stroke="none">CADERNINHO</text>
+      <text x="44" y="51" text-anchor="middle" font-size="14" font-weight="700" font-family="Caveat, cursive" fill="#c0453a" stroke="none">${dd}</text>
+      <text x="44" y="62" text-anchor="middle" font-size="8" font-family="Patrick Hand, cursive" fill="#c0453a" stroke="none">${dt.getFullYear()}</text></g>
+    <path d="M4 72 q8 -7 16 0 t16 0 t16 0 t16 0 t16 0 t16 0" fill="none" stroke="#c0453a" stroke-width="1.6" opacity=".7"/></svg>`;
+}
+
+function viewCartas() {
+  const list = S.letters.slice().sort((a, b) => b.date.localeCompare(a.date) || (a.read - b.read));
+  return `<p class="sub" style="margin:8px 0 0">Cartas escritas pelo Caderninho, só para você. Elas ficam aqui, separadas das suas notas.</p>` +
+    list.map(l => `<div class="env ${l.read ? '' : 'new'}" data-act="lopen" data-id="${l.id}">
+      <svg class="flap" viewBox="0 0 100 28" preserveAspectRatio="none"><path d="${l.read ? 'M2 27 L50 3 L98 27' : 'M2 2 L50 26 L98 2'}" fill="rgba(255,255,255,.4)" stroke="#2a2a3a" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+      ${l.read ? '' : '<span class="seal">C</span>'}
+      <div class="eb"><div class="lk">${KIND[l.kind] || 'carta'}${l.read ? '' : ' · nova'}</div><h3>${esc(l.title)}</h3><div class="ld">${shortDate(l.date)}</div></div>
+      ${postmark(l.date)}
+    </div>`).join('');
+}
+
+async function openLetter(id) {
+  const l = find(S.letters, id);
+  l.read = true; save();
+  const v = await openDlg(`<div class="lhead"><div><div class="lkind">${KIND[l.kind] || 'carta'}</div><h3>${esc(l.title)}</h3></div>${postmark(l.date)}</div>
+    <div class="md lbody">${md(l.body)}</div>
+    <div class="lsig">— Caderninho</div>
+    <div class="row sp"><button type="button" data-v='"del"'>apagar</button><button type="button" class="primary" data-v="null">fechar</button></div>`, 'letterpaper wide', false);
+  if (v === 'del' && await askConfirm('Apagar esta carta?')) S.letters = S.letters.filter(x => x.id !== id);
+  upd();
+}
+
 /* =============== notas =============== */
 function md(src) {
   const inl = t => t
@@ -765,14 +929,13 @@ function ensureNotes() {
   save();
 }
 
-function viewNotas() {
+function viewMinhasNotas() {
   const fol = S.folders.find(f => f.id === ui.folder);
   if (ui.folder !== 'all' && !fol) ui.folder = 'all';
   const list = S.notes.filter(n => ui.folder === 'all' || n.folder === ui.folder)
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const fname = id => { const f = S.folders.find(x => x.id === id); return f ? f.name : ''; };
   return `
-    <h1>Notas</h1><span class="squig"></span>
     <div class="fchips">
       <button class="fchip ${ui.folder === 'all' ? 'on' : ''}" data-act="fsel" data-id="all">todas</button>
       ${S.folders.map(f => `<button class="fchip ${ui.folder === f.id ? 'on' : ''}" data-act="fsel" data-id="${f.id}">${esc(f.name)}</button>`).join('')}
@@ -785,7 +948,10 @@ function viewNotas() {
         ${n.folder && fname(n.folder) ? `<div class="nf">pasta: ${esc(fname(n.folder))}</div>` : ''}
         <div class="md clamp">${md(n.body)}</div>
       </div>`).join('') || `<p class="empty">Nenhuma nota aqui ainda. Escreva a primeira ✎</p>`}
-    <div class="backup">
+    `;
+}
+
+const backupHTML = () => `<div class="backup">
       <h2>Backup</h2><span class="squig"></span>
       <div class="sub">Seus dados ficam só neste aparelho. Guarde uma cópia:</div>
       <div class="bk">
@@ -793,6 +959,17 @@ function viewNotas() {
         <label class="ghost bt-sub">↑ importar<input type="file" accept="application/json,.json" hidden id="importfile"></label>
       </div>
     </div>`;
+
+function viewNotas() {
+  const un = unreadLetters();
+  return `
+    <h1>Notas</h1><span class="squig"></span>
+    <div class="divs">
+      <button class="${ui.notesTab === 'notas' ? 'on' : ''}" data-act="ntab" data-k="notas">Minhas notas</button>
+      <button class="${ui.notesTab === 'cartas' ? 'on' : ''}" data-act="ntab" data-k="cartas">Cartas${un ? `<span class="n">${un}</span>` : ''}</button>
+    </div>
+    ${ui.notesTab === 'cartas' ? viewCartas() : viewMinhasNotas()}
+    ${backupHTML()}`;
 }
 
 async function openNote(id) {
@@ -845,12 +1022,12 @@ const VIEWS = { tarefas: viewTarefas, agenda: viewAgenda, habitos: viewHabitos, 
 function render(focusSel) {
   const y = window.scrollY;
   $('#app').innerHTML = VIEWS[ui.tab]();
-  $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-k="${k}">${n}</button>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, n]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-k="${k}">${n}${k === 'notas' && unreadLetters() ? '<i class="dot"></i>' : ''}</button>`).join('');
   renderModal();
   window.scrollTo(0, y);
   if (focusSel) { const el = $(focusSel); if (el) el.focus(); }
 }
-const upd = (focus) => { save(); render(focus); };
+const upd = (focus) => { ensureLetters(); save(); render(focus); };
 
 /* =============== eventos =============== */
 const find = (arr, id) => arr.find(x => x.id === id);
@@ -925,6 +1102,8 @@ document.addEventListener('click', async e => {
   else if (a === 'fclear') { ui.futureDay = null; render(); }
   else if (a === 'showfuture') { ui.showFuture = !ui.showFuture; render(); }
   else if (a === 'nnew') openNote(null);
+  else if (a === 'ntab') { ui.notesTab = el.dataset.k; render(); }
+  else if (a === 'lopen') openLetter(id);
   else if (a === 'nopen') openNote(id);
   else if (a === 'fsel') { ui.folder = id; render(); }
   else if (a === 'fnew') {
@@ -970,7 +1149,7 @@ async function importData(file) {
   const n = d.tasks.length + d.habits.length + d.goals.length;
   if (!(await askConfirm(`Substituir tudo o que está aqui pelo backup (${n} itens)?`, 'importar'))) return;
   const old = S;
-  S = Object.assign(DEFAULTS(), d); ensureNotes();
+  S = Object.assign(DEFAULTS(), d); ensureNotes(); ensureLetters();
   if (!save()) { S = old; askAlert('Não coube na memória do aparelho.'); return; }
   render();
   askAlert('Backup importado!');
@@ -1125,6 +1304,7 @@ async function openRewards(preset) {
 /* =============== ontem: o que ficou sem marcar? =============== */
 async function checkNewDay() {
   const t0 = today();
+  if (ensureLetters()) { save(); render(); }
   if (ui.day !== t0) { ui.day = t0; if (ui.newDate < t0) ui.newDate = t0; render(); } // virou o dia com o app aberto
   if (S.lastAsk === t0 || dlgResolve) return;
   S.lastAsk = t0; save();
@@ -1159,6 +1339,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 
 /* =============== início =============== */
 ensureNotes();
+ensureLetters(); save();
 render();
 setTimeout(checkNewDay, 300);
 if ('serviceWorker' in navigator) {
