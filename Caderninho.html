@@ -540,11 +540,13 @@ function viewAgenda() {
     ${monthGrid(ui.cal, ui.sel, 'pick', pend)}
     <div class="row"><button data-act="gotoday">hoje</button></div>
     <h2>${DIAS3[sd.getDay()]}, ${sd.getDate()} de ${MESES[sd.getMonth()]}</h2>
+    ${S.rewards.filter(r => r.date === ui.sel).map(r => `<div class="bilhete" style="font-size:22px">prêmio do dia: ${esc(r.text)} <span class="sub">(${r.kind === 'day' ? 'ao fechar o dia' : `ao fazer ${r.n} ${plural(r.n, 'tarefa', 'tarefas')}`})</span></div>`).join('')}
     <form class="addform" data-form="daytask">
       <input type="text" id="newtask" placeholder="agendar para este dia…" autocomplete="off" value="${esc(ui.draft)}">
       <div class="row">${prioChip()}<button class="primary" style="margin-left:auto">agendar</button></div>
     </form>
-    ${list.length ? list.map(t => taskHTML(t)).join('') : `<p class="empty">Nada marcado para este dia.</p>`}`;
+    ${list.length ? list.map(t => taskHTML(t)).join('') : `<p class="empty">Nada marcado para este dia.</p>`}
+    <div class="row" style="margin-top:10px"><button class="chip" data-act="rewards" data-d="${ui.sel}">+ recompensa para este dia</button></div>`;
 }
 
 function pendMap() {
@@ -869,7 +871,7 @@ document.addEventListener('click', async e => {
     i.value = Math.min(max, Math.max(min, (parseInt(i.value, 10) || min) + Number(el.dataset.d)));
   }
   else if (a === 'export') exportData();
-  else if (a === 'rewards') openRewards();
+  else if (a === 'rewards') openRewards(el.dataset.d || null);
   else if (a === 'ffilter') {
     const first = roots().filter(t => !t.done && t.date > today()).map(t => t.date).sort()[0];
     ui.dp = { target: 'ff', value: ui.futureDay, month: (ui.futureDay || first || today()).slice(0, 7), cb: v => { ui.futureDay = v; }, clearLabel: 'limpar filtro', dots: true };
@@ -992,7 +994,7 @@ function evalRewards() { // recompensas do dia que acabaram de ser conquistadas
   const feitas = roots().filter(t => t.done && t.doneAt === t0).length;
   S.rewards.forEach(r => {
     r.claimed = r.claimed || {};
-    if (r.claimed[t0]) return;
+    if (r.claimed[t0] || (r.date && r.date !== t0)) return;
     if (r.kind === 'day' ? hoje.length > 0 && hoje.every(t => t.done) : feitas >= r.n) {
       r.claimed[t0] = 1;
       lines.push(r.kind === 'day' ? `Dia fechado! Sua recompensa: ${r.text}` : `${r.n} tarefa${r.n > 1 ? 's' : ''} feita${r.n > 1 ? 's' : ''}! Sua recompensa: ${r.text}`);
@@ -1006,7 +1008,7 @@ function motivation() {
   const pend = roots().filter(t => t.date === t0 && !t.done);
   const feitas = roots().filter(t => t.done && t.doneAt === t0).length;
   S.rewards.forEach(r => {
-    if ((r.claimed || {})[t0]) return;
+    if ((r.claimed || {})[t0] || (r.date && r.date !== t0)) return;
     const n = r.kind === 'day' ? pend.length : Math.max(0, r.n - feitas);
     if (n > 0) cand.push({ n, r: r.text });
   });
@@ -1030,14 +1032,17 @@ function motivation() {
   }
   return '';
 }
-async function openRewards() {
-  let kind = 'day', keep = '';
+async function openRewards(preset) {
+  let kind = 'day', keep = '', rdate = preset || null;
+  const when = r => (r.date ? ` · dia ${shortDate(r.date)}${r.date < today() ? ' (passou)' : ''}` : ' · todo dia');
   const body = () => `<h3>Recompensas</h3>
     <p class="sub">Combine um prêmio com você mesmo. O Caderninho lembra e comemora quando você chegar lá.</p>
-    ${S.rewards.map(r => `<div class="rrow"><span class="tx2">${esc(r.text)} <span class="sub">· ${r.kind === 'day' ? 'ao fechar o dia' : `ao fazer ${r.n} ${plural(r.n, 'tarefa', 'tarefas')} no dia`}</span></span><button type="button" class="ghost" data-del="${r.id}">✕</button></div>`).join('') || '<p class="empty">Nenhuma ainda.</p>'}
+    ${S.rewards.map(r => `<div class="rrow"><span class="tx2">${esc(r.text)} <span class="sub">· ${r.kind === 'day' ? 'ao fechar o dia' : `ao fazer ${r.n} ${plural(r.n, 'tarefa', 'tarefas')} no dia`}${when(r)}</span></span><button type="button" class="ghost" data-del="${r.id}">✕</button></div>`).join('') || '<p class="empty">Nenhuma ainda.</p>'}
     <div class="fld"><span>nova recompensa</span><input type="text" id="rtext" placeholder="ex.: um sorvete, 1h de jogo, um café" autocomplete="off"></div>
     <div class="fchips"><button type="button" class="fchip ${kind === 'day' ? 'on' : ''}" data-k="day">ao fechar o dia</button><button type="button" class="fchip ${kind === 'count' ? 'on' : ''}" data-k="count">ao fazer X tarefas</button></div>
     ${kind === 'count' ? `<div class="fld"><span>quantas tarefas no dia?</span>${stepper('rn', 3, 1, 50)}</div>` : ''}
+    <div class="sub">vale para:</div>
+    <div class="fchips"><button type="button" class="fchip ${!rdate ? 'on' : ''}" data-rd="all">todos os dias</button><button type="button" class="fchip ${rdate ? 'on' : ''}" data-rd="pick">${rdate ? 'só dia ' + shortDate(rdate) : 'escolher um dia'}</button></div>
     <div class="row sp"><button type="button" data-v="null">fechar</button><button type="button" class="primary" data-add="1">adicionar</button></div>`;
   const pr = openDlg('');
   const card = dlgEl.querySelector('.dlgcard');
@@ -1048,11 +1053,19 @@ async function openRewards() {
     const d = e.target.closest('[data-del]'), k = e.target.closest('[data-k]');
     if (d) { S.rewards = S.rewards.filter(r => r.id !== d.dataset.del); save(); draw(); }
     else if (k) { kind = k.dataset.k; draw(); }
+    else if (e.target.closest('[data-rd]')) {
+      const m = e.target.closest('[data-rd]').dataset.rd;
+      if (m === 'all') { rdate = null; draw(); }
+      else {
+        ui.dp = { target: 'rw', value: rdate, month: (rdate || today()).slice(0, 7), cb: v => { rdate = v; draw(); }, clearLabel: 'todos os dias' };
+        renderModal();
+      }
+    }
     else if (e.target.closest('[data-add]')) {
       const text = keep.trim();
       if (!text) { card.querySelector('#rtext').focus(); return; }
       const n = kind === 'count' ? Math.max(1, parseInt(card.querySelector('[name=rn]').value, 10) || 3) : 0;
-      S.rewards.push({ id: uid(), text, kind, n, claimed: {} }); keep = ''; save(); draw();
+      S.rewards.push({ id: uid(), text, kind, n, date: rdate, claimed: {} }); keep = ''; save(); draw();
     }
   });
   await pr;
