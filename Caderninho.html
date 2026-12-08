@@ -751,22 +751,144 @@ function viewMetas() {
 
 /* =============== cartas do Caderninho =============== */
 const DIASL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const KIND = { boasvindas: 'primeira carta', semana: 'carta da semana', marco: 'carta de marco', surpresa: 'carta surpresa' };
+const KIND = { boasvindas: 'primeira carta', semana: 'carta da semana', marco: 'carta de marco', surpresa: 'carta surpresa', livro: 'carta de livro' };
 const unreadLetters = () => (S.letters || []).filter(l => !l.read).length;
 const mondayOf = d => addDays(d, -((parse(d).getDay() + 6) % 7));
-const SURPRESAS = [
-  { t: 'O hábito não tem prazo de validade', b: 'Você já deve ter ouvido que um hábito se forma em 21 dias. Um estudo da University College London (Lally e colegas, 2009) acompanhou voluntários criando um hábito novo e viu algo diferente: levou, em média, cerca de **66 dias**, e variou muito de pessoa para pessoa (de 18 a 254 dias). Também notou que **perder um dia aqui e ali não estragou o processo**.', x: 'Dê a um hábito dois meses, sem pressa. Um dia perdido não zera nada.' },
-  { t: 'Se... então...', b: 'O psicólogo Peter Gollwitzer estudou um truque simples: em vez de só decidir "vou fazer", você define **quando e onde**. Por exemplo: "Se for 7h e eu terminar o café, então medito por 5 minutos". Uma grande revisão de estudos (Gollwitzer e Sheeran, 2006) concluiu que esse tipo de plano ajuda, de forma moderada a grande, a transformar intenção em ação.', x: 'Escolha um hábito do app e escreva o seu "Se... então..." numa nota.' },
-  { t: 'Comece pequeno de verdade', b: 'BJ Fogg, pesquisador de Stanford que criou o método *Tiny Habits*, defende que mudanças duram mais quando começam **tão pequenas que dá vergonha de não fazer**: duas flexões, um parágrafo, uma página. Na visão dele, o que fixa o hábito não é a força de vontade, é a **sensação boa de ter conseguido**.', x: 'Reduza a tarefa de hoje ao menor passo possível. Faça e comemore, nem que seja só marcando a caixinha com capricho.' },
-  { t: 'Pequenas vitórias movem a gente', b: 'Teresa Amabile e Steven Kramer (*The Progress Principle*, 2011) analisaram milhares de registros de diário de profissionais e viram que os melhores dias, em motivação e humor, eram os em que a pessoa **percebia algum progresso, mesmo pequeno**. Não era preciso uma grande conquista.', x: 'No fim do dia, olhe o que foi feito, não o que faltou. Procure uma pequena vitória.' },
-  { t: 'Tropeçou? Seja gentil', b: 'Em experimentos de Juliana Breines e Serena Chen (2012), pessoas que foram incentivadas a ter **autocompaixão** depois de uma falha mostraram mais motivação para melhorar e se dedicaram mais a se preparar do que quem só tentou se sentir bem consigo mesmo. Ser duro demais com a gente costuma custar energia, não gerar progresso.', x: 'Da próxima vez que errar, fale consigo como falaria com um amigo querido.' },
-  { t: 'Tarefa anotada pesa menos', b: 'Em estudos de E. J. Masicampo e Roy Baumeister (2011), quem fez **um plano específico** para uma meta pendente teve menos pensamentos intrusivos sobre ela, como se a cabeça pudesse largar o assunto. Anotar ajuda a tirar a coisa da cabeça.', x: 'Anote aquilo que fica rodando na sua mente, com um dia para fazer.' },
-  { t: 'O sonho precisa do obstáculo', b: 'A pesquisadora Gabriele Oettingen estudou o que acontece quando a gente só visualiza o final feliz. Em vários estudos, **imaginar só o sucesso reduziu a energia para agir**, enquanto combinar o desejo com os obstáculos prováveis e um plano para eles funcionou melhor. Ela chama o método de **WOOP** (desejo, resultado, obstáculo, plano).', x: 'Pense numa meta sua: qual é o obstáculo mais provável? E o que você fará quando ele aparecer?' },
-  { t: 'O ambiente faz metade do trabalho', b: 'Num estudo com diários (Wendy Wood e colegas, 2002), cerca de **43%** do que as pessoas faziam no dia a dia eram ações repetidas quase no automático, normalmente no mesmo lugar. Ou seja, o contexto puxa muito mais do que a gente imagina.', x: 'Deixe à vista o que você quer fazer (o livro no travesseiro) e esconda o que atrapalha.' },
-  { t: 'Três coisas que sustentam a motivação', b: 'A Teoria da Autodeterminação, de Edward Deci e Richard Ryan, sugere que a motivação dura mais quando sentimos **autonomia** (escolhi isto), **competência** (estou melhorando) e **vínculo** (não estou sozinho). Por isso o "porquê" da sua meta importa: ele é seu.', x: 'Abra uma meta e escreva "Porquê que mexe com você". Se já escreveu, releia.' },
-  { t: 'Uma coisa de cada vez', b: 'Pesquisas sobre alternar entre tarefas (a partir de Rogers e Monsell, 1995) mostram que **trocar de uma atividade para outra custa tempo e atenção**, mesmo quando não percebemos. Fazer menos coisas ao mesmo tempo costuma terminar mais rápido.', x: 'Escolha uma tarefa, 25 minutos, celular longe. Depois pare e respire.' },
+const LIVROS = [
+  { t: 'Hábitos Atômicos, de James Clear', b: `**Hábitos Atômicos** (2018) parte de uma ideia simples: mudanças pequenas, repetidas todo dia, **se acumulam**. Melhorar 1% por dia parece pouco, mas, somado ao longo de um ano, dá algo como 37 vezes melhor (1,01 elevado a 365). O contrário também vale: pequenos deslizes diários se acumulam.
+
+**As ideias principais**
+- **Identidade primeiro.** Em vez de "quero correr uma maratona", pense "sou uma pessoa que se movimenta todo dia". Cada vez que você cumpre o hábito, dá um *voto* para essa identidade.
+- **Sistemas valem mais que metas.** A meta diz aonde você quer chegar; o sistema é o que você faz todo dia para chegar lá.
+- **As 4 leis da mudança:** torne o hábito **óbvio**, **atraente**, **fácil** e **satisfatório**. Para largar um mau hábito, inverta: invisível, pouco atraente, difícil e insatisfatório.
+- **Regra dos 2 minutos.** Comece com uma versão do hábito que leve dois minutos: "ler uma página", "calçar o tênis".
+- **Empilhamento de hábitos.** Ancore o novo num que você já tem: "Depois de tomar o café, eu vou meditar por 1 minuto."
+- **O platô do potencial latente.** No começo o resultado demora a aparecer, e é aí que muita gente desiste. Não é falta de progresso: é o resultado ainda se acumulando.`, x: 'escolha um hábito do app e escreva, numa nota, o seu "Depois de ___, eu vou ___" na versão de dois minutos.' },
+
+  { t: 'A Única Coisa, de Gary Keller e Jay Papasan', b: `**A Única Coisa** (2012) gira em torno de uma pergunta:
+
+> Qual é a **única coisa** que eu posso fazer, de modo que, fazendo-a, todo o resto fique mais fácil ou desnecessário?
+
+**As ideias principais**
+- **Efeito dominó.** Resultados grandes costumam vir de uma sequência: uma coisa derruba a próxima. O trabalho é achar a primeira peça.
+- **Nem tudo pesa igual.** Os autores se apoiam no princípio de Pareto (80/20): poucas ações produzem a maior parte dos resultados.
+- **Multitarefa é uma mentira.** Na prática, alternamos rápido entre coisas, e isso custa tempo e qualidade.
+- **Proteja um bloco de tempo** para a sua única coisa, de preferência de manhã, quando a força de vontade está mais disponível. E diga "não" ao que invadir esse bloco.
+- **Foco em camadas:** parta da meta grande e volte até a ação de hoje, perguntando em cada etapa "qual é a única coisa?".`, x: 'pergunte hoje "qual é a única coisa que, se eu fizer, torna o resto mais fácil?". Marque essa tarefa com prioridade alta e faça primeiro.' },
+
+  { t: 'Essencialismo, de Greg McKeown', b: `**Essencialismo** (2014) tem o subtítulo "a busca disciplinada por menos". A tese: quase tudo é trivial, e poucas coisas são vitais. Em vez de fazer **mais**, fazer **melhor o que importa**.
+
+**As ideias principais**
+- **Duas mentalidades.** O não essencialista pensa "tudo é importante, posso fazer tudo". O essencialista pergunta "o que é *realmente* importante?" e aceita que **escolher é abrir mão** de algo.
+- **Explorar, eliminar, executar.** Primeiro descobrir o que é essencial; depois cortar o resto; por fim, tirar os atritos do caminho.
+- **A regra dos 90%.** Dê uma nota de 0 a 100 a uma oportunidade. Se não chegar a 90, trate como um **não**.
+- **Dizer não com elegância.** Recusar uma tarefa não é rejeitar a pessoa que pediu.
+- **Descanso é parte do trabalho.** O livro defende que dormir e fazer pausas melhora a capacidade de julgar o que importa.
+- **Pergunte pelo custo:** "O que eu deixo de fazer para fazer isto?"`, x: 'olhe a sua lista de tarefas e ache uma que não merece nota 90. Ela pode ser adiada ou apagada (o ✕ está aí para isso).' },
+
+  { t: 'O Poder do Hábito, de Charles Duhigg', b: `**O Poder do Hábito** (2012) explica os hábitos com um **ciclo de três partes**:
+
+1. **Deixa:** o gatilho que manda o cérebro entrar no automático (hora, lugar, emoção, pessoa).
+2. **Rotina:** o comportamento em si.
+3. **Recompensa:** o que o cérebro ganha e aprende a desejar.
+
+Com a repetição, a deixa passa a despertar uma **vontade** pela recompensa, e a rotina roda quase sozinha.
+
+**As ideias principais**
+- **A regra de ouro da mudança.** Para trocar um hábito ruim, não tente apagá-lo: **mantenha a deixa e a recompensa e troque só a rotina**. Se você petisca por tédio para se distrair, procure outra coisa que também distraia.
+- **Hábitos-âncora.** Alguns hábitos, como se exercitar ou arrumar a cama, parecem puxar mudanças em outras áreas da vida.
+- **Crença.** Mudanças duram mais quando a pessoa acredita que são possíveis, e isso costuma ser mais fácil com outras pessoas ao lado.`, x: 'pense num hábito que você quer mudar e escreva, numa nota, a deixa, a rotina e a recompensa dele. Que outra rotina daria a mesma recompensa?' },
+
+  { t: 'Mindset, de Carol Dweck', b: `**Mindset: a nova psicologia do sucesso** (2006) descreve duas formas de encarar as próprias capacidades:
+
+- **Mentalidade fixa:** "sou assim, tenho um tanto de talento e pronto". Falhar parece prova de que não sou capaz.
+- **Mentalidade de crescimento:** "posso desenvolver isso com esforço, estratégia e ajuda". Falhar vira informação.
+
+**As ideias principais**
+- **O poder do "ainda".** "Não consigo" vira "não consigo *ainda*".
+- **Elogie o processo, não o rótulo.** Em experimentos com crianças (Mueller e Dweck, 1998), as elogiadas pela inteligência tendiam a escolher tarefas mais fáceis depois, para não correr o risco de errar. As elogiadas pelo esforço escolhiam mais desafios.
+- **Desafio é combustível.** Quem pensa em crescimento tende a procurar o que o faz aprender.
+- **Cuidado com a versão de bolso.** Dizer "tenho mentalidade de crescimento" não basta, e elogiar esforço sem estratégia também não. Estudos posteriores acharam efeitos menores do que a popularização da ideia sugeria, mas aprender com o erro continua sendo um bom princípio.`, x: 'pegue algo que você diz "não sou bom nisso" e reescreva como "ainda não sou bom nisso. O que eu poderia tentar?".' },
+
+  { t: 'Trabalho Focado, de Cal Newport', b: `**Trabalho Focado** (*Deep Work*, 2016) defende que a capacidade de se concentrar sem distração está ficando **rara e valiosa**.
+
+- **Trabalho profundo:** atividade exigente, feita com foco total, que cria valor difícil de copiar.
+- **Trabalho superficial:** logística, como mensagens e tarefas que quase não exigem raciocínio.
+
+**As ideias principais**
+- **Agende o foco.** Escolha um horário e proteja-o. Newport descreve estilos: monástico, bimodal, rítmico (todo dia no mesmo horário) e jornalístico (encaixar quando der).
+- **Crie rituais:** onde trabalhar, por quanto tempo, o que fica de fora (celular longe) e como se preparar.
+- **Treine a atenção.** Ele sugere "abraçar o tédio", para não pular para o celular a cada pausa.
+- **Respeite o limite.** Segundo ele, a maioria das pessoas aguenta cerca de **quatro horas** de trabalho profundo por dia, e já é muito.
+- **Dê hora ao raso,** em vez de deixá-lo tomar o dia inteiro.`, x: 'reserve amanhã um bloco de 45 a 90 minutos para um único objetivo, com o celular em outro cômodo. Anote a tarefa no app com prioridade alta.' },
+
+  { t: 'Comece pelo Porquê, de Simon Sinek', b: `**Comece pelo Porquê** (2009) apresenta o **Círculo Dourado**, formado por três círculos:
+
+- **Por quê** (no centro): a crença, a causa, o propósito.
+- **Como:** o jeito de fazer.
+- **O quê:** o que se faz.
+
+A maioria comunica de fora para dentro: "o quê" primeiro, "porquê" quase nunca. Para Sinek, quem inspira faz o caminho inverso: **de dentro para fora, começando pelo porquê**.
+
+**As ideias principais**
+- As pessoas se conectam menos com *o que* você faz e mais com **por que** você faz.
+- O porquê não é o lucro nem o resultado: é a razão, a crença por trás.
+- Quando o porquê está claro, as decisões ficam mais fáceis, porque você sabe o que combina com ele.
+- Nos dias difíceis, é o porquê que sustenta a constância, mais do que a disciplina.
+
+Isso conversa com o campo "Porquê que mexe com você" que existe em cada meta do Caderninho.`, x: 'abra uma meta e escreva o porquê dela sem falar de dinheiro nem de resultado. O que isso diz sobre quem você quer ser?' },
+
+  { t: 'A Arte de Fazer Acontecer, de David Allen', b: `**A Arte de Fazer Acontecer** (*Getting Things Done*, 2001) parte de uma observação: a mente é ótima para ter ideias e ruim para guardá-las. Tudo o que fica só na cabeça gera tensão. A saída é esvaziar a mente num sistema em que você confie, para chegar ao que Allen chama de **"mente como água"**.
+
+**O método, em cinco passos**
+1. **Capturar** tudo o que chama a sua atenção: tarefas, ideias, pendências.
+2. **Esclarecer:** o que é isso? Exige ação? Qual é a **próxima ação** concreta?
+3. **Organizar** no lugar certo: lista, calendário, "algum dia".
+4. **Revisar** com regularidade, sobretudo na **revisão semanal**.
+5. **Engajar:** fazer, com confiança, o que está na lista.
+
+**Regra dos dois minutos:** se algo leva menos de dois minutos, faça agora, em vez de anotar.
+
+Outra ideia útil é a "próxima ação": em vez de "mudar de emprego", pergunte qual é o primeiro passo físico, como "abrir o currículo e atualizar".`, x: 'faça um "despejo mental" de 5 minutos: anote tudo o que está na sua cabeça como tarefa, sem organizar. Depois, escolha a próxima ação de cada uma.' },
+
+  { t: 'Garra, de Angela Duckworth', b: `**Garra** (*Grit*, 2016) defende que o que mais ajuda a chegar longe não é só talento, mas **paixão e perseverança por objetivos de longo prazo**.
+
+**As ideias principais**
+- **O esforço conta duas vezes.** Talento × esforço = habilidade; habilidade × esforço = conquista.
+- **Quatro passos para desenvolver garra:** descobrir um **interesse**, **praticar** com dedicação, ligar a um **propósito** maior e manter a **esperança** de que dá para melhorar.
+- **Prática deliberada:** treinar o que ainda é difícil, com foco e feedback, em vez de só repetir o que já sabemos.
+- **Hierarquia de metas:** várias metas pequenas servem a uma meta intermediária, que serve a uma meta maior. Se uma meta pequena falha, você troca de caminho, mas a meta maior continua.
+- **Um aviso honesto:** a ideia de "garra" gerou debate entre pesquisadores sobre o quanto ela se distingue de traços de personalidade que já conhecíamos. Mesmo assim, prática deliberada e propósito são conselhos úteis.`, x: 'escreva a sua meta maior e, embaixo dela, três metas pequenas que servem a ela.' },
+
+  { t: 'Os 7 Hábitos das Pessoas Altamente Eficazes, de Stephen Covey', b: `**Os 7 Hábitos das Pessoas Altamente Eficazes** (1989) trata de eficácia como questão de caráter, não de truques.
+
+**Os sete hábitos**
+1. Seja proativo
+2. Comece com o objetivo em mente
+3. Primeiro o mais importante
+4. Pense em ganha-ganha
+5. Procure primeiro compreender, depois ser compreendido
+6. Crie sinergia
+7. Afine o instrumento (cuide de corpo, mente, emoções e relações)
+
+**A matriz do hábito 3.** Covey popularizou a divisão das tarefas em quatro quadrantes, por **urgência** e **importância**:
+- **1:** urgente e importante (crises, prazos)
+- **2:** importante, **não urgente** (planejar, cuidar da saúde, aprender, construir relações)
+- **3:** urgente, não importante (interrupções, certos pedidos)
+- **4:** nem urgente nem importante
+
+A ideia central é passar mais tempo no **quadrante 2**, onde o futuro é construído, para não viver apagando incêndios.`, x: 'olhe as suas tarefas e ache uma que é importante, mas não urgente. Dê a ela uma data e prioridade alta, antes que vire urgência.' },
+
+  { t: 'Coma Aquele Sapo, de Brian Tracy', b: `**Coma Aquele Sapo** (*Eat That Frog!*, 2001) parte de uma frase atribuída a Mark Twain: se a primeira coisa do dia for engolir um sapo vivo, o resto do dia só pode ser melhor. O "sapo" é a **tarefa mais importante e que mais costumamos adiar**.
+
+**As ideias principais**
+- **Escreva antes de começar.** Planejar o dia no papel poupa tempo e clareza.
+- **Pense em 80/20.** Poucas tarefas dão a maior parte do resultado. O sapo costuma estar entre elas.
+- **Se houver dois sapos, coma primeiro o mais feio.**
+- **Fatie o sapo.** Divida o que é grande em passos pequenos e comece pelo primeiro.
+- **Procrastinar tem preço.** Pense no que você perde adiando e no que ganha fazendo.`, x: 'escolha o sapo de amanhã, quebre-o em duas ou três subtarefas e deixe como a primeira da lista.' },
 ];
-const SURP_FIM = '\n\n_Isto é um resumo simples de pesquisas. Se o assunto te interessar, vale buscar mais._';
+const LIVRO_FIM = '\n\n_Resumo feito pelo Caderninho, com base no que o livro propõe. O livro tem muito mais: se a ideia te interessou, vale ler._';
 
 function weekStats(a, b) {
   const inR = d => d >= a && d <= b;
@@ -828,7 +950,7 @@ function ensureLetters() {
   if (!L) {
     L = S.letterState = { since: t0, lastWeek: addDays(mondayOf(t0), -7), milestones: {}, lastSurprise: null, used: [] };
     milestonesNow().forEach(m => { L.milestones[m.key] = true; }); // o que já existia não vira carta
-    add('boasvindas', 'Bem-vindo ao Caderninho!', 'Esta é a sua primeira carta.\n\nVou aparecer por aqui de vez em quando:\n\n- toda semana, com um resumo do que você construiu;\n- quando você alcançar marcos (como 10 tarefas concluídas ou 30 dias de um hábito);\n- e, às vezes, com uma surpresa: uma ideia ou estudo curto sobre desenvolvimento pessoal.\n\nAqui só entram notícias boas e curiosidades, **nada de cobrança**. As cartas ficam separadas das suas notas e têm sempre o carimbo do Caderninho.\n\nBoa jornada!');
+    add('boasvindas', 'Bem-vindo ao Caderninho!', 'Esta é a sua primeira carta.\n\nVou aparecer por aqui de vez em quando:\n\n- toda semana, com um resumo do que você construiu;\n- quando você alcançar marcos (como 10 tarefas concluídas ou 30 dias de um hábito);\n- e, às vezes, com uma surpresa: as ideias de um livro famoso de desenvolvimento pessoal, como *Hábitos Atômicos*, *Essencialismo* ou *A Única Coisa*.\n\nAqui só entram notícias boas e curiosidades, **nada de cobrança**. As cartas ficam separadas das suas notas e têm sempre o carimbo do Caderninho.\n\nBoa jornada!');
     return n;
   }
   // carta da semana que passou
@@ -843,11 +965,12 @@ function ensureLetters() {
   // surpresa
   const ref = L.lastSurprise || L.since;
   if (diffDays(t0, ref) >= (L.lastSurprise ? 9 : 2)) {
-    let free = SURPRESAS.map((_, i) => i).filter(i => !L.used.includes(i));
-    if (!free.length) { L.used = []; free = SURPRESAS.map((_, i) => i); }
-    const i = free[Math.abs(hash(t0)) % free.length], sp = SURPRESAS[i];
-    L.used.push(i); L.lastSurprise = t0;
-    add('surpresa', sp.t, `${sp.b}\n\n**Para experimentar:** ${sp.x}${SURP_FIM}`);
+    L.usedB = L.usedB || [];
+    let free = LIVROS.map((_, i) => i).filter(i => !L.usedB.includes(i));
+    if (!free.length) { L.usedB = []; free = LIVROS.map((_, i) => i); }
+    const i = free[Math.abs(hash(t0)) % free.length], bk = LIVROS[i];
+    L.usedB.push(i); L.lastSurprise = t0;
+    add('livro', bk.t, `${bk.b}\n\n**Para experimentar:** ${bk.x}${LIVRO_FIM}`);
   }
   return n;
 }
