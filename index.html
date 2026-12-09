@@ -325,6 +325,7 @@ nav button{position:relative}
 .note .plus{font-size:16px;padding:0 8px;margin-left:4px;border:1.5px dashed var(--blue);color:var(--blue)}
 .trail{width:100%;height:auto;display:block;margin:6px 0 0}
 .gi{margin-top:8px;font-size:20px;line-height:1.25;word-break:break-word}
+.day .mk{position:absolute;top:2px;right:3px;display:flex;gap:1px;font-size:11px;line-height:1;color:var(--red,#c0453a)}.day .mk svg{width:11px;height:13px}
 .hgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0;text-align:center}
 .hgrid small{color:var(--pencil);font-size:14px}
 .hd{position:relative;height:38px;border:1.5px dashed transparent;border-radius:var(--wob);display:grid;place-items:center;color:var(--pencil)}
@@ -616,7 +617,7 @@ function viewTarefas() {
 }
 
 /* =============== calendário =============== */
-function monthGrid(ym, sel, act, pend = {}) {
+function monthGrid(ym, sel, act, pend = {}, marks = {}) {
   const [y, m] = ym.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
   const start = new Date(y, m - 1, 1 - first.getDay());
@@ -626,11 +627,18 @@ function monthGrid(ym, sel, act, pend = {}) {
   for (let i = 0; i < total; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const s = ymd(d), n = Math.min(pend[s] || 0, 3);
-    cells += `<button type="button" class="day ${d.getMonth() !== m - 1 ? 'out' : ''} ${s === t0 ? 'today' : ''} ${s === sel ? 'sel' : ''}" data-act="${act}" data-d="${s}">${d.getDate()}${n ? `<span class="dots">${'<b></b>'.repeat(n)}</span>` : ''}</button>`;
+    cells += `<button type="button" class="day ${d.getMonth() !== m - 1 ? 'out' : ''} ${s === t0 ? 'today' : ''} ${s === sel ? 'sel' : ''}" data-act="${act}" data-d="${s}">${d.getDate()}${marks[s] ? `<span class="mk">${marks[s].g ? FLAG_SVG : ''}${marks[s].r ? '★' : ''}</span>` : ''}${n ? `<span class="dots">${'<b></b>'.repeat(n)}</span>` : ''}</button>`;
   }
   return `<div class="grid">${DIAS3.map(d => `<div class="dow">${d}</div>`).join('')}${cells}</div>`;
 }
 
+const FLAG_SVG = `<svg viewBox="0 0 12 14" aria-label="prazo de meta"><path d="M2 13V1" stroke="#2a2a3a" stroke-width="1.6" stroke-linecap="round"/><path d="M2.5 1.5L10.5 4L2.5 7Z" fill="#c0453a" stroke="#2a2a3a" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+function calMarks() {
+  const mk = {};
+  S.goals.forEach(g => { if (g.deadline && !g.done) (mk[g.deadline] = mk[g.deadline] || {}).g = true; });
+  S.rewards.forEach(r => { if (r.date) (mk[r.date] = mk[r.date] || {}).r = true; });
+  return mk;
+}
 function viewAgenda() {
   const [y, m] = ui.cal.split('-').map(Number);
   const pend = {};
@@ -644,9 +652,10 @@ function viewAgenda() {
       <h2>${MESES[m - 1]} ${y}</h2>
       <button data-act="month" data-n="1">›</button>
     </div>
-    ${monthGrid(ui.cal, ui.sel, 'pick', pend)}
+    ${monthGrid(ui.cal, ui.sel, 'pick', pend, calMarks())}
     <div class="row"><button data-act="gotoday">hoje</button></div>
     <h2>${DIAS3[sd.getDay()]}, ${sd.getDate()} de ${MESES[sd.getMonth()]}</h2>
+    ${S.goals.filter(g => g.deadline === ui.sel && !g.done).map(g => `<div class="bilhete gdl" data-act="gopen" data-id="${g.id}" style="font-size:22px;cursor:pointer">prazo da meta: ${esc(g.text)}${goalProgress(g).label ? ` <span class="sub">(${esc(goalProgress(g).label)})</span>` : ''}</div>`).join('')}
     ${S.rewards.filter(r => r.date === ui.sel).map(r => `<div class="bilhete" style="font-size:22px">prêmio do dia: ${esc(r.text)} <span class="sub">(${r.kind === 'day' ? 'ao fechar o dia' : `ao fazer ${r.n} ${plural(r.n, 'tarefa', 'tarefas')}`})</span></div>`).join('')}
     <form class="addform" data-form="daytask">
       <input type="text" id="newtask" placeholder="agendar para este dia…" autocomplete="off" value="${esc(ui.draft)}">
